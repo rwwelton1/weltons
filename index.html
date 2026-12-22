@@ -6612,7 +6612,7 @@ html.seal-on .seal-splash::after{
   .st-add input[type=text]{width:130px}
 
   /* Tables */
-  .st-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .st-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
   .st-table{background:var(--ivory);border:1px solid var(--line);border-radius:10px;padding:10px 10px 8px;transition:border-color .15s,box-shadow .15s}
   .st-table.drag-over{border-color:var(--rose-ink);box-shadow:0 0 0 2px rgba(156,111,96,.25)}
   .st-table.st-target{border-color:var(--rose-ink)}
@@ -6624,13 +6624,71 @@ html.seal-on .seal-splash::after{
   .st-seat-here{display:none;width:100%;margin:2px 0 6px}
   .st-has-sel .st-seat-here{display:block}
 
-  .st-viz{position:relative;margin:4px auto 8px}
-  .st-viz .st-top{position:absolute;background:var(--shell);border:1px solid var(--line)}
-  .st-viz.round .st-top{border-radius:50%}
-  .st-viz .st-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:1px solid var(--line);background:var(--ivory)}
-  .st-viz .st-dot.on{background:var(--sage);border-color:var(--sage)}
-  .st-viz .st-dot.hit{background:var(--rose-ink);border-color:var(--rose-ink)}
+  /* Table diagram: the drawing is where you seat people */
+  .st-diawrap{width:100%;container-type:inline-size;margin:2px auto 6px;overflow-x:auto}
+  .st-dia{position:relative;width:100%;--u:1px;user-select:none;-webkit-user-select:none}
+  @supports (width:1cqw){ .st-dia{--u:calc(100cqw / var(--w))} .st-diawrap{overflow-x:visible} }
+  .st-dia > svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .st-dia .st-ttop{fill:var(--shell);stroke:var(--line);stroke-width:1.5}
+  .st-dia .st-tlabel{font-family:var(--serif);font-style:italic;font-size:14px;fill:var(--rose-ink);text-anchor:middle}
+  .st-dia .st-tcount{font-family:var(--sans);font-size:11px;fill:var(--ink-soft);text-anchor:middle}
+  .st-dia .st-dseat{position:absolute;width:calc(var(--u) * 44);height:calc(var(--u) * 44);transform:translate(-50%,-50%);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;background:var(--ivory);border:1.5px dashed var(--line);
+    cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;padding:0;min-height:0;gap:0;font-size:inherit;transition:background .12s,border-color .12s}
+  .st-dia .st-dseat .st-sn{font-family:var(--sans);font-size:calc(var(--u) * 11);color:var(--ink-soft);opacity:.75}
+  .st-dia .st-dseat.full{border-style:solid;border-color:var(--sage);background:#E4E8DC;cursor:grab;touch-action:none;-webkit-touch-callout:none}
+  .st-dia .st-dseat.sb{background:#F1E1DB;border-color:#C9A397}
+  .st-dia .st-dseat.sg{background:#E1E7D9;border-color:#8E9C7E}
+  .st-dia .st-dseat.warn{border:2px dashed var(--rose-ink)}
+  .st-dia .st-dseat .st-ini{font-family:var(--sans);font-weight:600;font-size:calc(var(--u) * 13);letter-spacing:.04em;color:var(--ink)}
+  .st-dia .st-dseat .st-lbl{position:absolute;font-family:var(--sans);font-size:calc(var(--u) * 11);line-height:1.15;color:var(--ink);white-space:nowrap;
+    max-width:calc(var(--u) * 74);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  .st-lbl.l-b{top:calc(100% + var(--u) * 3);left:50%;transform:translateX(-50%);text-align:center}
+  .st-lbl.l-t{bottom:calc(100% + var(--u) * 3);left:50%;transform:translateX(-50%);text-align:center}
+  .st-lbl.l-r{left:calc(100% + var(--u) * 5);top:50%;transform:translateY(-50%)}
+  .st-lbl.l-l{right:calc(100% + var(--u) * 5);top:50%;transform:translateY(-50%);text-align:right}
+  .st-dia .st-dseat:hover{border-color:var(--rose-ink)}
+  .st-dia .st-dseat.st-sel,.st-dia .st-dseat.st-pick{background:var(--rose-ink);border:1.5px solid var(--rose-ink)}
+  .st-dia .st-dseat.st-sel .st-ini,.st-dia .st-dseat.st-pick .st-sn{color:#fff;opacity:1}
+  .st-dia .st-dseat.st-hit{box-shadow:0 0 0 calc(var(--u) * 3) #D8B64A}
+  .st-dia .st-dseat.drag-over{border:2.5px solid var(--rose-ink);background:rgba(156,111,96,.16)}
+  .st-dia .st-dseat:focus-visible{box-shadow:0 0 0 3px rgba(156,111,96,.45)}
+  .st-list{margin-top:2px}
+  .st-list summary{font-size:.7rem;color:var(--ink-soft);cursor:pointer;padding:6px 2px;list-style:none}
+  .st-list summary::-webkit-details-marker{display:none}
+  .st-list summary::before{content:'▸ ';font-size:.62rem}
+  .st-list[open] summary::before{content:'▾ '}
+  .st-stepper{display:inline-flex;align-items:center}
+  .st-stepper .st-btn{padding:4px 9px;font-size:.8rem;line-height:1}
+  .st-table-foot .st-stepper input{width:44px;text-align:center;margin:0 3px}
 
+  /* Views */
+  .st-views{display:flex;gap:6px;margin-bottom:12px}
+  .st-view{background:var(--shell);border:1px solid var(--line);color:var(--ink);border-radius:18px;padding:8px 14px;font-family:var(--sans);font-size:.78rem;cursor:pointer}
+  .st-view.on{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
+  /* Room layout */
+  .st-roombar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;font-size:.76rem;color:var(--ink-soft)}
+  .st-roombar select{padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:.8rem;background:var(--ivory);color:var(--ink)}
+  .st-roombar .st-hint{flex:1;min-width:180px}
+  .st-roomscroll{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--shell)}
+  .st-room{position:relative;width:100%;min-width:640px;aspect-ratio:7/5;
+    background-image:linear-gradient(rgba(40,35,31,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(40,35,31,.05) 1px,transparent 1px);background-size:5% 7%}
+  .st-rt,.st-mk{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .st-rt svg{display:block;width:100%;height:auto;overflow:visible}
+  .st-rt .st-ttop{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
+  .st-rt .st-rdot{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
+  .st-rt .st-rdot.on{fill:var(--sage);stroke:var(--sage)}
+  .st-rt .st-rdot.hit{fill:#D8B64A;stroke:#D8B64A}
+  .st-rt .st-rname{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-family:var(--serif);font-style:italic;font-size:.74rem;color:var(--rose-ink);line-height:1.1;white-space:nowrap;pointer-events:none}
+  .st-rt .st-rname small{display:block;font-family:var(--sans);font-style:normal;font-size:.6rem;color:var(--ink-soft)}
+  .st-rt.on .st-ttop{stroke:var(--rose-ink);stroke-width:3.5}
+  .st-rt.drag-over .st-ttop{fill:rgba(156,111,96,.18);stroke:var(--rose-ink)}
+  .st-mk{background:var(--ink);color:var(--ivory);border-radius:6px;padding:7px 12px;font-family:var(--sans);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+  .st-mk.on{outline:3px solid var(--rose-ink);outline-offset:2px}
+  .st-rt.moving,.st-mk.moving{cursor:grabbing;opacity:.85;z-index:5}
+  .st-roomtool{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;background:var(--shell);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.8rem}
+  .st-roomtool:empty{display:none}
+  .st-roomtool input{padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:16px;background:var(--ivory);color:var(--ink);min-width:0;flex:1;max-width:220px}
   .st-seats{list-style:none;margin:0;padding:0}
   .st-seat{display:flex;align-items:center;gap:6px;min-height:32px;padding:2px 4px;border-radius:6px;border:1px dashed transparent;font-size:.82rem;cursor:pointer}
   .st-seat:hover{background:var(--shell)}
@@ -6696,7 +6754,7 @@ html.seal-on .seal-splash::after{
         <div class="adm-cards" id="adm-cards"></div>
       </section>
       <section class="adm-sec" id="adm-sec-seating">
-        <div class="adm-sec-head"><h2 id="st-title">Seating</h2><p>Drag guests into seats, or tap a guest and then a seat. Dropping someone on a taken seat swaps the two people.</p></div>
+        <div class="adm-sec-head"><h2 id="st-title">Seating</h2><p>Tap an open seat in a drawing and then a guest, or drag guests onto the seats. Dropping someone on a taken seat swaps the two people. Change a table’s shape and seats below it, and arrange the tables in Room layout.</p></div>
         <div id="st-body">
       <div class="st-notice" id="st-notice"></div>
       <div class="st-topbar">
@@ -6720,11 +6778,26 @@ html.seal-on .seal-splash::after{
           <div class="st-add">
             <label>Add<input type="number" id="st-add-n" min="1" max="60" value="1"></label>
             <label>Tables of<input type="number" id="st-add-seats" min="1" max="40" value="8"></label>
-            <label>Shape<select id="st-add-shape"><option value="round">Round</option><option value="long">Long</option></select></label>
+            <label>Shape<select id="st-add-shape"><option value="round">Round</option><option value="long">Long</option><option value="square">Square</option><option value="head">Head table</option></select></label>
             <label>Name<input type="text" id="st-add-name" placeholder="Table"></label>
             <button class="st-btn primary" id="st-add-btn">Add tables</button>
           </div>
+          <div class="st-views" role="group" aria-label="View">
+            <button type="button" class="st-view on" data-view="seats" aria-pressed="true">Tables &amp; seats</button>
+            <button type="button" class="st-view" data-view="room" aria-pressed="false">Room layout</button>
+          </div>
           <div class="st-tables" id="st-tables"></div>
+          <div id="st-roomwrap" hidden>
+            <div class="st-roombar">
+              <span class="st-hint">Drag tables to arrange the room. Tap one to rotate it or see its seats. You can also drop guests on a table here.</span>
+              <select id="st-mark-kind" aria-label="Room marker to add">
+                <option>Dance floor</option><option>Bar</option><option>DJ</option><option>Head table</option><option>Cake</option><option>Gifts</option><option>Entrance</option><option>Photo booth</option><option value="">Something else…</option>
+              </select>
+              <button class="st-btn" id="st-mark-add">Add marker</button>
+            </div>
+            <div class="st-roomscroll"><div class="st-room" id="st-room"></div></div>
+            <div class="st-roomtool" id="st-roomtool"></div>
+          </div>
         </section>
       </div>
         </div>
@@ -6785,8 +6858,15 @@ html.seal-on .seal-splash::after{
   let guestbook = [];         // imported sheet rows {name, side, category, household}
   let charts = {};            // chartId -> { tables:[{id,name,seats,shape,guests:[]}], filter, invited:[] }
   let chartId = CHARTS[0].id;
-  let selected = null;        // { key } | { group }
+  let selected = null;        // { key } | { group } | { seat:{ t:tableId, i } }
   let query = '';
+  let view = 'seats';         // 'seats' (table cards) | 'room' (floor plan)
+  let roomSel = null;         // { table:id } | { mark:id } picked in the room view
+  const openLists = new Set(); // tables whose seat list is expanded
+  const SHAPES = { round:'Round', long:'Long', square:'Square', head:'Head table' };
+  const normShape = v => SHAPES[v] ? v : 'round';
+  const ROOM_W = 1400, ROOM_H = 1000; // room plan units (7:5)
+  const num = v => (typeof v === 'number' && isFinite(v)) ? v : undefined;
   const dirty = new Set();
   let saveTimer = null, saving = false;
 
@@ -6855,10 +6935,13 @@ html.seal-on .seal-splash::after{
     const tables = src.map(t => {
       const seats = clampSeats(t.seats);
       const g = Array.isArray(t.guests) ? t.guests : [];
-      return { id: String(t.id || uid()), name: String(t.name || 'Table'), shape: t.shape === 'long' ? 'long' : 'round',
-               seats, guests: Array.from({ length: seats }, (_, i) => g[i] ? String(g[i]) : '') };
+      return { id: String(t.id || uid()), name: String(t.name || 'Table'), shape: normShape(t.shape),
+               seats, guests: Array.from({ length: seats }, (_, i) => g[i] ? String(g[i]) : ''),
+               x: num(t.x), y: num(t.y), rot: num(t.rot) || 0 };
     });
-    return { tables, filter: (data && data.filter) || def.defaultFilter,
+    const marks = (data && Array.isArray(data.marks) ? data.marks : [])
+      .filter(m => m && m.text).map(m => ({ id: String(m.id || uid()), text: String(m.text).slice(0, 40), x: num(m.x) ?? 50, y: num(m.y) ?? 50 }));
+    return { tables, marks, filter: (data && data.filter) || def.defaultFilter,
              invited: Array.isArray(data && data.invited) ? data.invited.map(String) : [] };
   }
 
@@ -7049,7 +7132,13 @@ html.seal-on .seal-splash::after{
         const c = charts[id]; const def = CHARTS.find(x => x.id === id);
         await fm.setDoc(fm.doc(db, 'seating', id), {
           label: def.label, filter: c.filter, invited: c.invited,
-          tables: c.tables.map(t => ({ id: t.id, name: t.name, seats: t.seats, shape: t.shape, guests: t.guests.slice(0, t.seats) })),
+          tables: c.tables.map(t => {
+            const o = { id: t.id, name: t.name, seats: t.seats, shape: t.shape, guests: t.guests.slice(0, t.seats) };
+            if(num(t.x) !== undefined && num(t.y) !== undefined){ o.x = Math.round(t.x * 10) / 10; o.y = Math.round(t.y * 10) / 10; }
+            if(t.rot) o.rot = t.rot;
+            return o;
+          }),
+          marks: (c.marks || []).map(m => ({ id: m.id, text: m.text, x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 })),
           updatedAt: new Date().toISOString()
         });
       }
@@ -7174,33 +7263,155 @@ html.seal-on .seal-splash::after{
         </div>${chips}</div>`;
     }).join('');
   }
-  function vizHtml(t){
-    const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : new Set();
-    const dots = [];
-    if(t.shape === 'round'){
-      const size = 96, r = 40, cx = size / 2;
-      for(let i = 0; i < t.seats; i++){
-        const a = -Math.PI / 2 + (2 * Math.PI * i) / t.seats;
-        dots.push([cx + r * Math.cos(a), cx + r * Math.sin(a), i]);
+  // Seat positions around a table, in drawing units with the table's centre at 0,0.
+  // Each seat carries the outward direction (ux, uy), used to place its name label.
+  const SEAT_R = 22;
+  function geom(t){
+    const n = t.seats, P = 64, D = 30, seats = [];
+    const along = (k, len) => Array.from({ length: k }, (_, i) => -len / 2 + len * (i + .5) / k);
+    let top;
+    if(t.shape === 'square'){
+      const c = [0, 0, 0, 0]; for(let i = 0; i < n; i++) c[i % 4]++;
+      const L = Math.max(2, ...c) * P, h = L / 2;
+      top = { kind:'rect', w:L, h:L };
+      along(c[0], L).forEach(x => seats.push({ x, y:-h - D, ux:0, uy:-1 }));
+      along(c[1], L).forEach(y => seats.push({ x:h + D, y, ux:1, uy:0 }));
+      along(c[2], L).reverse().forEach(x => seats.push({ x, y:h + D, ux:0, uy:1 }));
+      along(c[3], L).reverse().forEach(y => seats.push({ x:-h - D, y, ux:-1, uy:0 }));
+    } else if(t.shape === 'head'){
+      const L = Math.max(2, n) * P;
+      top = { kind:'rect', w:L, h:44 };
+      along(n, L).forEach(x => seats.push({ x, y:-22 - D, ux:0, uy:-1 }));
+    } else if(t.shape === 'long'){
+      const k1 = Math.ceil(n / 2), k2 = n - k1, L = Math.max(2, k1) * P;
+      top = { kind:'rect', w:L, h:60 };
+      along(k1, L).forEach(x => seats.push({ x, y:-30 - D, ux:0, uy:-1 }));
+      along(k2, L).reverse().forEach(x => seats.push({ x, y:30 + D, ux:0, uy:1 }));
+    } else {
+      const R = Math.max(64, P * n / (2 * Math.PI));
+      top = { kind:'circle', r: Math.max(36, R - D) };
+      for(let i = 0; i < n; i++){
+        const a = -Math.PI / 2 + 2 * Math.PI * i / n, ux = Math.cos(a), uy = Math.sin(a);
+        seats.push({ x: R * ux, y: R * uy, ux, uy });
       }
-      return `<div class="st-viz round" style="width:${size}px;height:${size}px" aria-hidden="true">
-        <div class="st-top" style="left:20px;top:20px;width:56px;height:56px"></div>
-        ${dots.map(([x, y, i]) => `<span class="st-dot ${t.guests[i] ? (hits.has(keyOf(t.guests[i])) ? 'hit' : 'on') : ''}" style="left:${x}px;top:${y}px" title="${esc(`Seat ${i + 1}${t.guests[i] ? ': ' + t.guests[i] : ''}`)}"></span>`).join('')}
-      </div>`;
     }
-    const perSide = Math.ceil(t.seats / 2), w = Math.max(80, perSide * 18 + 16), h = 54;
-    for(let i = 0; i < t.seats; i++){
-      const top = i < perSide; const k = top ? i : i - perSide; const count = top ? perSide : t.seats - perSide;
-      dots.push([8 + (w - 16) * (k + .5) / count, top ? 8 : h - 8, i]);
-    }
-    return `<div class="st-viz long" style="width:${w}px;height:${h}px" aria-hidden="true">
-      <div class="st-top" style="left:6px;top:16px;width:${w - 12}px;height:${h - 32}px"></div>
-      ${dots.map(([x, y, i]) => `<span class="st-dot ${t.guests[i] ? (hits.has(keyOf(t.guests[i])) ? 'hit' : 'on') : ''}" style="left:${x}px;top:${y}px" title="${esc(`Seat ${i + 1}${t.guests[i] ? ': ' + t.guests[i] : ''}`)}"></span>`).join('')}
-    </div>`;
+    return { seats, top };
+  }
+  const labelSide = s => s.uy < -.5 ? 't' : s.uy > .5 ? 'b' : s.ux > 0 ? 'r' : 'l';
+  // Bounding box of a table drawing; labels=true leaves room for the name labels
+  function geomBox(g, labels){
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = (ax, ay, bx, by) => { x0 = Math.min(x0, ax); y0 = Math.min(y0, ay); x1 = Math.max(x1, bx); y1 = Math.max(y1, by); };
+    if(g.top.kind === 'circle') add(-g.top.r, -g.top.r, g.top.r, g.top.r);
+    else add(-g.top.w / 2, -g.top.h / 2, g.top.w / 2, g.top.h / 2);
+    g.seats.forEach(s => {
+      add(s.x - SEAT_R, s.y - SEAT_R, s.x + SEAT_R, s.y + SEAT_R);
+      if(!labels) return;
+      const side = labelSide(s), LW = 74, LH = 16, gap = SEAT_R + 3;
+      if(side === 't') add(s.x - LW / 2, s.y - gap - LH, s.x + LW / 2, s.y);
+      else if(side === 'b') add(s.x - LW / 2, s.y, s.x + LW / 2, s.y + gap + LH);
+      else if(side === 'r') add(s.x, s.y - LH / 2, s.x + SEAT_R + 5 + LW, s.y + LH / 2);
+      else add(s.x - SEAT_R - 5 - LW, s.y - LH / 2, s.x, s.y + LH / 2);
+    });
+    const pad = 4;
+    return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+  }
+  function topSvg(g, cls){
+    return g.top.kind === 'circle' ? `<circle class="${cls}" cx="0" cy="0" r="${g.top.r.toFixed(1)}"/>`
+      : `<rect class="${cls}" x="${-g.top.w / 2}" y="${-g.top.h / 2}" width="${g.top.w}" height="${g.top.h}" rx="8"/>`;
+  }
+  function shortName(n){
+    const p = cleanName(n).split(' ').filter(Boolean);
+    const s = p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : (p[0] || '');
+    return s.length > 13 ? s.slice(0, 12) + '…' : s;
+  }
+  function initialsOf(n){
+    const p = cleanName(n).split(' ').filter(w => /[A-Za-z]/.test(w));
+    return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+  }
+  // The interactive drawing on a table card. Seats are real elements (tap, drag, drop);
+  // the table top and its name are a scaled SVG underneath.
+  function diagramHtml(t, hits){
+    const g = geom(t), bx = geomBox(g, true);
+    const filled = t.guests.filter(Boolean).length;
+    const pct = (v, o, w) => ((v - o) / w * 100).toFixed(3) + '%';
+    const thin = t.shape === 'head' || (g.top.kind === 'circle' && g.top.r < 44);
+    const nm = t.name.length > 16 ? t.name.slice(0, 15) + '…' : t.name;
+    const label = thin ? `<text class="st-tlabel" y="5">${esc(nm)} <tspan class="st-tcount">${filled}/${t.seats}</tspan></text>`
+      : `<text class="st-tlabel" y="-2">${esc(nm)}</text><text class="st-tcount" y="15">${filled}/${t.seats}</text>`;
+    const picked = selected && selected.seat && selected.seat.t === t.id ? selected.seat.i : -1;
+    const seats = g.seats.map((s, i) => {
+      const n = t.guests[i]; const k = n ? keyOf(n) : ''; const gu = k ? guestByKey.get(k) : null;
+      const cls = ['st-seat', 'st-dseat'];
+      if(n){
+        cls.push('full');
+        if(gu && gu.side === 'Bride') cls.push('sb'); else if(gu && gu.side === 'Groom') cls.push('sg');
+        if(!gu || gu.rsvp === 'no') cls.push('warn');
+        if(isSel(k)) cls.push('st-sel');
+        if(hits && hits.has(k)) cls.push('st-hit');
+      } else if(i === picked) cls.push('st-pick');
+      const aria = n ? `Seat ${i + 1}, ${n}${!gu ? ', not on the guest list any more' : gu.rsvp === 'no' ? ', said no on their RSVP' : ''}` : `Seat ${i + 1}, open`;
+      return `<div class="${cls.join(' ')}" data-table="${t.id}" data-seat="${i}" ${n ? `data-drag-key="${esc(k)}"` : ''} tabindex="0" role="button" aria-label="${esc(aria)}" title="${esc(n ? `Seat ${i + 1}: ${n}` : `Seat ${i + 1}: open`)}" style="left:${pct(s.x, bx.x, bx.w)};top:${pct(s.y, bx.y, bx.h)}">${n
+        ? `<span class="st-ini">${esc(initialsOf(n))}</span><span class="st-lbl l-${labelSide(s)}">${esc(shortName(n))}</span>`
+        : `<span class="st-sn">${i + 1}</span>`}</div>`;
+    }).join('');
+    return `<div class="st-diawrap" style="max-width:${Math.ceil(bx.w)}px"><div class="st-dia" style="--w:${bx.w.toFixed(1)};aspect-ratio:${bx.w.toFixed(1)}/${bx.h.toFixed(1)}">
+      <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" aria-hidden="true">${topSvg(g, 'st-ttop')}${label}</svg>
+      ${seats}</div></div>`;
+  }
+  // Room layout: default spots for tables that haven't been placed yet
+  function autoPos(i, n){
+    const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.4))), rows = Math.max(1, Math.ceil(n / cols));
+    const col = i % cols, row = Math.floor(i / cols);
+    return { x: 6 + (col + .5) / cols * 88, y: 8 + (row + .5) / rows * 84 };
+  }
+  function posOf(t){
+    if(num(t.x) !== undefined && num(t.y) !== undefined) return { x: t.x, y: t.y };
+    const c = chart(); return autoPos(c.tables.indexOf(t), c.tables.length);
+  }
+  // Once anything is moved, every table keeps the spot it is shown in
+  function freezeLayout(){
+    chart().tables.forEach(t => { if(num(t.x) === undefined || num(t.y) === undefined){ const p = posOf(t); t.x = p.x; t.y = p.y; } });
+  }
+  function roomTableHtml(t, hits){
+    const g = geom(t), bx = geomBox(g, false), p = posOf(t);
+    const filled = t.guests.filter(Boolean).length;
+    const dots = g.seats.map((s, i) => {
+      const n = t.guests[i]; const cls = n ? (hits && hits.has(keyOf(n)) ? 'hit' : 'on') : '';
+      return `<circle class="st-rdot ${cls}" cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${SEAT_R - 4}"/>`;
+    }).join('');
+    const on = roomSel && roomSel.table === t.id;
+    return `<div class="st-rt ${on ? 'on' : ''}" data-table="${t.id}" tabindex="0" role="button" aria-label="${esc(`${t.name}, ${filled} of ${t.seats} seats filled`)}"
+      style="left:${p.x}%;top:${p.y}%;width:${(bx.w / ROOM_W * 100).toFixed(2)}%">
+      <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" style="transform:rotate(${t.rot || 0}deg)" aria-hidden="true">${topSvg(g, 'st-ttop')}${dots}</svg>
+      <span class="st-rname">${esc(t.name)}<small>${filled}/${t.seats}</small></span></div>`;
+  }
+  function renderRoom(){
+    const c = chart(); const room = $('st-room');
+    const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : null;
+    if(roomSel && roomSel.table && !tableById(roomSel.table)) roomSel = null;
+    if(roomSel && roomSel.mark && !(c.marks || []).some(m => m.id === roomSel.mark)) roomSel = null;
+    room.innerHTML = c.tables.map(t => roomTableHtml(t, hits)).join('') +
+      (c.marks || []).map(m => `<div class="st-mk ${roomSel && roomSel.mark === m.id ? 'on' : ''}" data-mark="${m.id}" tabindex="0" role="button" style="left:${m.x}%;top:${m.y}%">${esc(m.text)}</div>`).join('') +
+      (c.tables.length ? '' : '<div class="st-empty" style="position:absolute;inset:40% 0 auto">Add tables above, then drag them into place here.</div>');
+    const tool = $('st-roomtool');
+    if(roomSel && roomSel.table){
+      const t = tableById(roomSel.table);
+      tool.innerHTML = `<input value="${esc(t.name)}" data-act="room-rename" aria-label="Table name">
+        <span>${t.guests.filter(Boolean).length}/${t.seats} seated</span>
+        <button class="st-btn" data-act="room-rotate">Rotate</button>
+        <button class="st-btn" data-act="room-open">See seats</button>
+        <button class="st-btn" data-act="room-done">Done</button>`;
+    } else if(roomSel && roomSel.mark){
+      const m = c.marks.find(x => x.id === roomSel.mark);
+      tool.innerHTML = `<input value="${esc(m.text)}" maxlength="40" data-act="mark-rename" aria-label="Marker text">
+        <button class="st-btn danger" data-act="mark-delete">Remove</button>
+        <button class="st-btn" data-act="room-done">Done</button>`;
+    } else tool.innerHTML = '';
   }
   function renderTables(){
     const c = chart(); const wrap = $('st-tables');
-    wrap.classList.toggle('st-has-sel', !!selected);
+    wrap.classList.toggle('st-has-sel', !!(selected && (selected.key || selected.group)));
     if(!c.tables.length){
       wrap.innerHTML = `<div class="st-empty" style="grid-column:1/-1">No tables yet for the ${esc(CHARTS.find(x => x.id === chartId).label.toLowerCase())}. Add them above, for example 10 round tables of 8, then a long table for the wedding party.</div>`;
       return;
@@ -7224,13 +7435,12 @@ html.seal-on .seal-splash::after{
           <span class="st-count ${filled === t.seats ? 'full' : ''}">${filled}/${t.seats}</span>
         </div>
         <button class="st-btn st-seat-here" data-act="seat-here" data-table="${t.id}">Seat ${esc(selLabel)} here</button>
-        ${vizHtml(t)}
-        <ol class="st-seats">${seats}</ol>
+        ${diagramHtml(t, hits)}
+        <details class="st-list" data-table="${t.id}" ${openLists.has(t.id) ? 'open' : ''}><summary>Seat list</summary><ol class="st-seats">${seats}</ol></details>
         <div class="st-table-foot">
-          Seats <input type="number" min="1" max="${MAX_SEATS}" value="${t.seats}" data-act="seats" data-table="${t.id}" aria-label="Number of seats">
+          Seats <span class="st-stepper"><button class="st-btn" data-act="seat-dec" data-table="${t.id}" aria-label="One less seat">−</button><input type="number" min="1" max="${MAX_SEATS}" value="${t.seats}" data-act="seats" data-table="${t.id}" aria-label="Number of seats"><button class="st-btn" data-act="seat-inc" data-table="${t.id}" aria-label="One more seat">+</button></span>
           <select data-act="shape" data-table="${t.id}" aria-label="Table shape">
-            <option value="round" ${t.shape === 'round' ? 'selected' : ''}>Round</option>
-            <option value="long" ${t.shape === 'long' ? 'selected' : ''}>Long</option>
+            ${Object.entries(SHAPES).map(([v, l]) => `<option value="${v}" ${t.shape === v ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
           <span class="st-spacer"></span>
           <button class="st-btn" data-act="clear" data-table="${t.id}">Clear</button>
@@ -7250,7 +7460,12 @@ html.seal-on .seal-splash::after{
     const bar = $('st-selbar');
     if(!selected){ bar.classList.remove('visible'); return; }
     let text;
-    if(selected.key){
+    if(selected.seat){
+      const t = tableById(selected.seat.t);
+      if(!t){ selected = null; bar.classList.remove('visible'); return; }
+      text = `Seat ${selected.seat.i + 1} at ${t.name}: tap a guest to put them there.`;
+      $('st-selbar-unseat').style.display = 'none';
+    } else if(selected.key){
       const seat = locate(selected.key);
       text = `${nameFor(selected.key)} selected. Tap a seat to place or swap${seat ? '' : ', or a table’s “Seat here”'}.`;
       $('st-selbar-unseat').style.display = seat ? '' : 'none';
@@ -7266,12 +7481,31 @@ html.seal-on .seal-splash::after{
     if(!loaded) return;
     $('st-title').textContent = CHARTS.find(c => c.id === chartId).label + ' seating';
     renderFilter(); renderPool(); renderTables(); renderStats(); renderSelbar(); showNotice();
+    document.querySelectorAll('#st-body .st-view').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('st-tables').hidden = view !== 'seats';
+    $('st-roomwrap').hidden = view !== 'room';
+    if(view === 'room') renderRoom();
   }
 
   // ---------------------------------------------------------------- tap + drag
+  const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 820px)').matches;
+  // On a phone the guest list sits above the tables, so picking a seat brings it into view,
+  // and seating someone brings you back to the table.
+  function revealPool(){ const el = $('st-pool'); if(narrow() && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'start' }); }
+  function backToTable(tId){
+    if(!narrow()) return;
+    requestAnimationFrame(() => { const el = document.querySelector(`.st-table[data-table="${tId}"]`); if(el && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'center' }); });
+  }
   function handleTap(el){
     const seatEl = el.closest('.st-seat');
     const key = el.dataset.dragKey, group = el.dataset.dragGroup;
+    if(selected && selected.seat){
+      const tId = selected.seat.t, i = selected.seat.i;
+      if(seatEl && seatEl.dataset.table === tId && +seatEl.dataset.seat === i){ selected = null; render(); return; }
+      if(key){ selected = null; placeAt(key, tId, i); render(); backToTable(tId); return; }
+      if(group){ selected = null; seatGroup(group, tId, i); render(); backToTable(tId); return; }
+      if(seatEl){ selected = { seat:{ t: seatEl.dataset.table, i: +seatEl.dataset.seat } }; render(); return; }
+    }
     if(selected){
       if(seatEl){
         const tId = seatEl.dataset.table, i = +seatEl.dataset.seat;
@@ -7285,6 +7519,10 @@ html.seal-on .seal-splash::after{
     }
     if(key) selected = { key };
     else if(group) selected = { group };
+    else if(seatEl){
+      const t = tableById(seatEl.dataset.table), i = +seatEl.dataset.seat;
+      if(t && !t.guests[i]){ selected = { seat:{ t: t.id, i } }; render(); revealPool(); return; }
+    }
     render();
   }
 
@@ -7336,7 +7574,7 @@ html.seal-on .seal-splash::after{
   function dropTarget(x, y){
     const el = document.elementFromPoint(x, y);
     if(!el) return null;
-    return el.closest('.st-seat') || el.closest('.st-table') || el.closest('#st-pool');
+    return el.closest('.st-seat') || el.closest('.st-rt') || el.closest('.st-table') || el.closest('#st-pool');
   }
   function onDragMove(e){
     if(!drag) return;
@@ -7376,6 +7614,8 @@ html.seal-on .seal-splash::after{
   body.addEventListener('click', e => {
     const tab = e.target.closest('[data-chart]');
     if(tab){ chartId = tab.dataset.chart; selected = null; query = ''; $('st-search').value = ''; render(); return; }
+    const vb = e.target.closest('.st-view');
+    if(vb){ view = vb.dataset.view; roomSel = null; render(); return; }
     const b = e.target.closest('button[data-act]'); if(!b) return;
     const t = b.dataset.table ? tableById(b.dataset.table) : null;
     switch(b.dataset.act){
@@ -7384,6 +7624,23 @@ html.seal-on .seal-splash::after{
         if(!selected || !t) break;
         if(selected.key) placeInTable(selected.key, t.id); else seatGroup(selected.group, t.id);
         selected = null; render(); break;
+      case 'seat-dec': if(t) setSeats(t, t.seats - 1); break;
+      case 'seat-inc': if(t) setSeats(t, t.seats + 1); break;
+      case 'room-rotate': {
+        const rt = roomSel && tableById(roomSel.table);
+        if(rt){ freezeLayout(); rt.rot = ((rt.rot || 0) + 45) % 180; changed(); }
+        break;
+      }
+      case 'room-open': {
+        const id = roomSel && roomSel.table; roomSel = null; view = 'seats'; render();
+        const el = document.querySelector(`.st-table[data-table="${id}"]`);
+        if(el && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'start' });
+        break;
+      }
+      case 'room-done': roomSel = null; renderRoom(); break;
+      case 'mark-delete':
+        if(roomSel && roomSel.mark){ chart().marks = chart().marks.filter(m => m.id !== roomSel.mark); roomSel = null; changed(); }
+        break;
       case 'clear':
         if(t && t.guests.some(Boolean) && confirm(`Move everyone at ${t.name} to not seated?`)){ t.guests = Array(t.seats).fill(''); changed(); }
         break;
@@ -7399,10 +7656,81 @@ html.seal-on .seal-splash::after{
     const el = e.target; const t = el.dataset.table ? tableById(el.dataset.table) : null;
     if(el.dataset.act === 'rename' && t){ t.name = el.value.trim() || t.name; changed(); }
     else if(el.dataset.act === 'seats' && t){ setSeats(t, el.value); }
-    else if(el.dataset.act === 'shape' && t){ t.shape = el.value === 'long' ? 'long' : 'round'; changed(); }
+    else if(el.dataset.act === 'shape' && t){ t.shape = normShape(el.value); changed(); }
+    else if(el.dataset.act === 'room-rename'){ const rt = roomSel && tableById(roomSel.table); if(rt){ rt.name = el.value.trim() || rt.name; changed(); } }
+    else if(el.dataset.act === 'mark-rename'){ const m = roomSel && chart().marks.find(x => x.id === roomSel.mark); if(m){ m.text = el.value.trim().slice(0, 40) || m.text; changed(); } }
     else if(el.id === 'st-filter'){ chart().filter = el.value; selected = null; changed(); }
   });
-  $('st-search').addEventListener('input', e => { query = e.target.value; renderPool(); renderTables(); });
+  $('st-search').addEventListener('input', e => { query = e.target.value; renderPool(); renderTables(); if(view === 'room') renderRoom(); });
+  // Keep a table's seat list open or closed across redraws (toggle doesn't bubble)
+  body.addEventListener('toggle', e => {
+    const d = e.target; if(!d.classList || !d.classList.contains('st-list')) return;
+    if(d.open) openLists.add(d.dataset.table); else openLists.delete(d.dataset.table);
+  }, true);
+
+  // ---------------------------------------------------------------- room layout
+  $('st-mark-add').addEventListener('click', () => {
+    let text = $('st-mark-kind').value;
+    if(!text){ text = (prompt('What should the marker say?') || '').trim(); if(!text) return; }
+    const c = chart(); c.marks = c.marks || [];
+    const k = c.marks.length;
+    const m = { id: uid(), text: text.slice(0, 40), x: 50 + (k % 4) * 4, y: 50 + (k % 4) * 4 };
+    c.marks.push(m); roomSel = { mark: m.id }; changed();
+  });
+  const room = $('st-room');
+  room.addEventListener('pointerdown', e => {
+    if(e.button !== undefined && e.button !== 0) return;
+    const item = e.target.closest('.st-rt,.st-mk'); if(!item) return;
+    e.preventDefault();
+    const isTable = item.classList.contains('st-rt');
+    const obj = isTable ? tableById(item.dataset.table) : (chart().marks || []).find(m => m.id === item.dataset.mark);
+    if(!obj) return;
+    const rect = room.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const start = isTable ? posOf(obj) : { x: obj.x, y: obj.y };
+    let moved = false;
+    const onMove = ev => {
+      if(!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      if(!moved){ moved = true; if(isTable) freezeLayout(); item.classList.add('moving'); }
+      const w = rect.width || 1, h = rect.height || 1;
+      obj.x = Math.max(1, Math.min(99, start.x + (ev.clientX - sx) / w * 100));
+      obj.y = Math.max(1, Math.min(99, start.y + (ev.clientY - sy) / h * 100));
+      item.style.left = obj.x + '%'; item.style.top = obj.y + '%';
+    };
+    const onUp = () => {
+      cleanup();
+      item.classList.remove('moving');
+      if(moved){ changed(); return; }
+      // A tap: seat the picked guest or group at this table, or pick the table or marker
+      if(isTable && selected && (selected.key || selected.group)){
+        if(selected.key) placeInTable(selected.key, obj.id); else seatGroup(selected.group, obj.id);
+        selected = null; render(); return;
+      }
+      roomSel = isTable ? { table: obj.id } : { mark: obj.id };
+      renderRoom();
+    };
+    const onCancel = () => { cleanup(); item.classList.remove('moving'); if(moved) changed(); };
+    function cleanup(){
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
+    }
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+  });
+  room.addEventListener('keydown', e => {
+    const item = e.target.closest('.st-rt,.st-mk'); if(!item) return;
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); roomSel = item.dataset.table ? { table: item.dataset.table } : { mark: item.dataset.mark }; renderRoom(); return; }
+    const d = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[e.key]; if(!d) return;
+    e.preventDefault();
+    const isTable = !!item.dataset.table;
+    if(isTable) freezeLayout();
+    const obj = isTable ? tableById(item.dataset.table) : chart().marks.find(m => m.id === item.dataset.mark);
+    obj.x = Math.max(1, Math.min(99, obj.x + d[0])); obj.y = Math.max(1, Math.min(99, obj.y + d[1]));
+    changed();
+    const again = room.querySelector(isTable ? `.st-rt[data-table="${obj.id}"]` : `.st-mk[data-mark="${obj.id}"]`); if(again) again.focus();
+  });
   $('st-add-btn').addEventListener('click', () => {
     const n = Math.max(1, Math.min(60, parseInt($('st-add-n').value, 10) || 1));
     addTables(n, $('st-add-seats').value, $('st-add-shape').value, $('st-add-name').value);

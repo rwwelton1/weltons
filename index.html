@@ -2803,9 +2803,9 @@ html.seal-on .seal-splash::after{
   // An extra event can name exactly who's invited (ev.guests, set by the admin's guest
   // list import). Then only those people see it; otherwise it goes by party tag.
   const normGuestName = n => String(n || '').replace(/\([^)]*\)/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const hasGuestList = ev => Array.isArray(ev.guests) && ev.guests.length > 0;
+  const hasGuestList = ev => ev.byName === true || (Array.isArray(ev.guests) && ev.guests.length > 0);
   function eventInvites(ev, name){
-    return !hasGuestList(ev) || ev.guests.some(g => normGuestName(g) === normGuestName(name));
+    return !hasGuestList(ev) || (ev.guests || []).some(g => normGuestName(g) === normGuestName(name));
   }
   function eligibleEvents(){
     if(!eventsCache || !currentParty) return [];
@@ -3346,7 +3346,7 @@ html.seal-on .seal-splash::after{
   // Everyone invited to one event: its named guest list when it has one,
   // otherwise every guest in a party with a matching tag (or everyone, untagged).
   function invitedTo(ev, parties){
-    if(Array.isArray(ev.guests) && ev.guests.length) return ev.guests.map(String);
+    if(ev.byName === true || (Array.isArray(ev.guests) && ev.guests.length)) return (ev.guests || []).map(String);
     const cats = Array.isArray(ev.categories) ? ev.categories : [];
     return parties
       .filter(p => !cats.length || cats.includes(p.category))
@@ -6198,8 +6198,8 @@ html.seal-on .seal-splash::after{
         </div>
         ${ev.invite ? `<div class="ev-card-desc">${ev.invite}</div>` : ''}
         <div class="ev-card-cats">
-          ${(Array.isArray(ev.guests) && ev.guests.length)
-            ? `<span class="ev-card-cat-tag" title="${ev.guests.map(g => String(g).replace(/"/g, '&quot;')).join(', ')}">Invited by name: ${ev.guests.length} people (from the guest list import)</span>`
+          ${(ev.byName === true || (Array.isArray(ev.guests) && ev.guests.length))
+            ? `<span class="ev-card-cat-tag" title="${ev.guests.map(g => String(g).replace(/"/g, '&quot;')).join(', ')}">Invited by name: ${(ev.guests || []).length} people (set on Guest list & groups)</span>`
             : (ev.categories && ev.categories.length)
             ? ev.categories.map(c => `<span class="ev-card-cat-tag"><i class="gl-cat-dot" data-cat="${c}"></i>${c}</span>`).join('')
             : '<span class="ev-card-cat-tag">Everyone</span>'}
@@ -6665,6 +6665,14 @@ html.seal-on .seal-splash::after{
   .gls-bar button{background:var(--rose-ink);border:1px solid var(--rose-ink);color:#fff;border-radius:6px;padding:9px 14px;font-family:var(--sans);font-size:.78rem;cursor:pointer}
   .gls-bar button:disabled{opacity:.5;cursor:default}
   .gls-bar label{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep)}
+  .gls-note{font-size:.74rem;color:var(--ink-soft)}
+  .gls-note:empty{display:none}
+  #pane-guestlist.gle-on .gl-card-cat, #pane-guestlist.gle-on .gl-legend{display:none}
+  .gle-events{width:100%;display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 10px}
+  .gle-ev{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:18px;padding:7px 12px 7px 10px;font-size:.8rem;color:var(--ink-soft);background:var(--shell);cursor:pointer}
+  .gle-ev input{width:18px;height:18px;margin:0;accent-color:var(--rose-ink)}
+  .gle-ev.all{color:var(--ink);border-color:var(--rose-ink)}
+  .gle-ev small{font-size:.68rem;color:var(--ink-soft)}
   #st-import p{font-size:.82rem;line-height:1.55;margin-bottom:10px}
   #st-import .st-imp-check{display:flex;gap:8px;align-items:flex-start;font-size:.82rem;line-height:1.45;margin:0 0 10px}
   #st-import .st-imp-check input{margin-top:3px}
@@ -7519,79 +7527,198 @@ html.seal-on .seal-splash::after{
   }
   $('st-imp-text').addEventListener('input', importPreview);
   document.querySelectorAll('input[name=st-imp-kind]').forEach(r => r.addEventListener('change', importPreview));
-  // ---------------------------------------------------------------- guest list search
-  // A live search and category filter above the Guest list pane's cards, plus a way
-  // to set the category for every household shown at once. Categories are saved by
-  // the pane's own category menus, so its saving and caching stay as they are.
+  // ---------------------------------------------------------------- guest list: search + event invites
+  // Above the Guest list pane's cards: a live search and an event filter. On each
+  // household card: a checkbox for every extra event (rehearsal dinner, bridal lunch,
+  // ...). Ticking it invites everyone in that household by name, which is what the
+  // RSVP form uses to decide who sees that event's question. "Invite shown" does the
+  // same for every household the search shows. The old category menus are hidden but
+  // kept, so nothing that still reads a party's category loses it.
   (function(){
     const pane = $('pane-guestlist'), wrap = $('gl-table-wrap');
     if(!pane || !wrap) return;
-    const CATS = ['Wedding Party', 'Bridal Party', "Groom's Party", "Bride's Family", "Groom's Family"];
+    pane.classList.add('gle-on');
     const bar = document.createElement('div');
     bar.className = 'gls-bar';
     bar.innerHTML = `
       <div class="gls-row">
         <input type="search" id="gls-q" placeholder="Search names or households" autocomplete="off" aria-label="Search the guest list">
-        <select id="gls-filter" aria-label="Show category">
-          <option value="*">All categories</option><option value="">No category</option>
-          ${CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
-        </select>
+        <select id="gls-filter" aria-label="Show households"><option value="*">All households</option></select>
       </div>
+      <div class="gls-row"><span class="gls-count" id="gls-count"></span></div>
       <div class="gls-row">
-        <span class="gls-count" id="gls-count"></span>
-      </div>
-      <div class="gls-row">
-        <label for="gls-set">Set shown to</label>
-        <select id="gls-set" aria-label="Category to set">
-          ${CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}<option value="">No category</option>
-        </select>
+        <select id="gls-act" aria-label="Invite or remove"><option value="add">Invite shown to</option><option value="remove">Remove shown from</option></select>
+        <select id="gls-ev" aria-label="Event"></select>
         <button type="button" id="gls-apply">Apply</button>
-      </div>`;
+      </div>
+      <div class="gls-note" id="gls-note"></div>`;
     const anchor = $('gl-newgroup') || wrap;
     anchor.parentNode.insertBefore(bar, anchor);
-    const norm = t => String(t || '').toLowerCase().replace(/[\u2019']/g, "'").replace(/["\u201c\u201d]/g, '').replace(/\s+/g, ' ');
-    let shown = [];
-    function apply(){
-      const toks = norm($('gls-q').value).trim().split(' ').filter(Boolean);
+
+    const norm = t => String(t || '').replace(/\([^)]*\)/g, ' ').replace(/["\u201c\u201d]/g, '').replace(/[\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    let evs = [], loadedAt = 0, loading = null, shown = [];
+    const byNameList = ev => ev.byName === true || (Array.isArray(ev.guests) && ev.guests.length > 0);
+    const cardNames = card => [...card.querySelectorAll('.gl-chip')].map(c => c.dataset.name || (c.querySelector('.gl-chip-name') || {}).textContent || '').filter(Boolean);
+    const cardCat = card => { const s = card.querySelector('.gl-category-select'); return s ? s.value : ''; };
+    // Who an event reaches right now, for an event that isn't by name yet
+    function openTo(ev, card){
+      const cats = Array.isArray(ev.categories) ? ev.categories : [];
+      return !cats.length || cats.includes(cardCat(card));
+    }
+    function stateFor(ev, card){
+      const names = cardNames(card);
+      if(!byNameList(ev)) return openTo(ev, card) ? 'all' : 'none';
+      const set = new Set((ev.guests || []).map(norm));
+      const n = names.filter(x => set.has(norm(x))).length;
+      return n === 0 ? 'none' : n === names.length ? 'all' : 'some';
+    }
+
+    async function loadEvents(force){
+      if(!force && Date.now() - loadedAt < 15000) return;
+      if(loading) return loading;
+      loading = (async () => {
+        try {
+          await ensureDb();
+          const snap = await fm.getDocs(fm.collection(db, 'events'));
+          evs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => (x.name || '').localeCompare(y.name || ''));
+          loadedAt = Date.now();
+        } catch(e){ $('gls-note').textContent = 'Could not load the extra events.'; }
+        loading = null;
+      })();
+      return loading;
+    }
+
+    function renderControls(){
+      const f = $('gls-filter'), cur = f.value, ev = $('gls-ev'), curEv = ev.value;
+      f.innerHTML = '<option value="*">All households</option>'
+        + evs.map(e => `<option value="in:${esc(e.id)}">Invited to ${esc(e.name || 'event')}</option><option value="out:${esc(e.id)}">Not invited to ${esc(e.name || 'event')}</option>`).join('');
+      f.value = [...f.options].some(o => o.value === cur) ? cur : '*';
+      ev.innerHTML = evs.map(e => `<option value="${esc(e.id)}">${esc(e.name || 'event')}</option>`).join('');
+      if([...ev.options].some(o => o.value === curEv)) ev.value = curEv;
+      $('gls-note').textContent = evs.length ? '' : 'No extra events yet. Add one under Extra events, then tick who\'s invited here.';
+    }
+
+    function renderCard(card){
+      let box = card.querySelector('.gle-events');
+      if(!box){
+        box = document.createElement('div');
+        box.className = 'gle-events';
+        const head = card.querySelector('.gl-card-head');
+        (head ? head.after(box) : card.prepend(box));
+      }
+      const count = cardNames(card).length;
+      box.innerHTML = evs.map(ev => {
+        const st = stateFor(ev, card);
+        const n = st === 'some' ? (ev.guests || []).filter(g => cardNames(card).some(x => norm(x) === norm(g))).length : 0;
+        return `<label class="gle-ev ${st}"><input type="checkbox" data-ev="${esc(ev.id)}" ${st === 'all' ? 'checked' : ''}>${esc(ev.name || 'event')}${st === 'some' ? ` <small>(${n} of ${count})</small>` : ''}${!byNameList(ev) ? ' <small>(by tag)</small>' : ''}</label>`;
+      }).join('');
+      box.querySelectorAll('input[data-ev]').forEach(cb => {
+        const ev = evs.find(e => e.id === cb.dataset.ev);
+        if(ev && stateFor(ev, card) === 'some') cb.indeterminate = true;
+      });
+    }
+
+    function applyFilter(){
+      const toks = norm($('gls-q').value).split(' ').filter(Boolean);
       const f = $('gls-filter').value;
       const cards = [...wrap.querySelectorAll('.gl-card')];
       shown = cards.filter(card => {
-        const sel = card.querySelector('.gl-category-select');
-        const cat = sel ? sel.value : '';
-        if(f !== '*' && cat !== f) return false;
+        if(f !== '*'){
+          const [kind, id] = f.split(':');
+          const ev = evs.find(e => e.id === id);
+          if(ev){
+            const st = stateFor(ev, card);
+            if(kind === 'in' && st === 'none') return false;
+            if(kind === 'out' && st !== 'none') return false;
+          }
+        }
         if(!toks.length) return true;
-        const names = [...card.querySelectorAll('.gl-chip-name')].map(e => e.textContent).join(' ');
         const label = (card.querySelector('.gl-card-label') || {}).textContent || '';
-        const hay = norm(names + ' ' + label + ' ' + (cat || 'no category'));
+        const hay = norm(cardNames(card).join(' ') + ' ' + label);
         const words = hay.split(/[\s&-]+/);
         return toks.every(t => words.some(w => w.startsWith(t)) || hay.includes(t));
       });
       const set = new Set(shown);
       cards.forEach(c => { c.style.display = set.has(c) ? '' : 'none'; });
-      const people = shown.reduce((n, c) => n + c.querySelectorAll('.gl-chip').length, 0);
-      $('gls-count').textContent = cards.length
-        ? `Showing ${shown.length} of ${cards.length} households (${people} ${people === 1 ? 'person' : 'people'})`
-        : '';
-      $('gls-apply').disabled = !shown.length;
+      const people = shown.reduce((n, c) => n + cardNames(c).length, 0);
+      $('gls-count').textContent = cards.length ? `Showing ${shown.length} of ${cards.length} households (${people} ${people === 1 ? 'person' : 'people'})` : '';
+      $('gls-apply').disabled = !shown.length || !evs.length;
       $('gls-apply').textContent = shown.length ? `Apply to ${shown.length}` : 'Apply';
     }
-    $('gls-q').addEventListener('input', apply);
-    $('gls-filter').addEventListener('change', apply);
-    $('gls-apply').addEventListener('click', () => {
-      const cat = $('gls-set').value;
-      const list = shown.slice();
-      if(!list.length) return;
-      if(!confirm(`Set ${list.length} household${list.length === 1 ? '' : 's'} to ${cat || 'No category'}?`)) return;
-      list.forEach(card => {
-        const sel = card.querySelector('.gl-category-select');
-        if(sel && sel.value !== cat){ sel.value = cat; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-      });
-      setTimeout(apply, 50);
+
+    let drawing = false;
+    async function redraw(){
+      if(drawing) return;
+      drawing = true;
+      await loadEvents(false);
+      renderControls();
+      wrap.querySelectorAll('.gl-card').forEach(renderCard);
+      applyFilter();
+      drawing = false;
+    }
+
+    // An event still offered by tag (or to everyone) is switched to a named list the
+    // first time it's changed here, starting from everyone it reaches now.
+    async function ensureByName(ev){
+      if(byNameList(ev)) return true;
+      const cards = [...wrap.querySelectorAll('.gl-card')];
+      const seed = cards.filter(c => openTo(ev, c)).flatMap(cardNames);
+      const who = (ev.categories || []).length ? `households tagged ${ev.categories.join(', ')}` : 'everyone';
+      if(!confirm(`${ev.name} is offered to ${who} right now. Switch it to invite by name, starting with those ${seed.length} people?`)) return false;
+      ev.guests = seed; ev.byName = true;
+      return true;
+    }
+    async function save(ev){
+      await fm.setDoc(fm.doc(db, 'events', ev.id), { guests: ev.guests, byName: true }, { merge: true });
+    }
+    function change(ev, names, on){
+      const keys = new Set(names.map(norm));
+      const rest = (ev.guests || []).filter(g => !keys.has(norm(g)));
+      ev.guests = on ? rest.concat(names) : rest;
+    }
+
+    wrap.addEventListener('change', async e => {
+      const cb = e.target.closest('input[data-ev]');
+      if(!cb) return;
+      const card = cb.closest('.gl-card'); const ev = evs.find(x => x.id === cb.dataset.ev);
+      if(!card || !ev) return;
+      const before = stateFor(ev, card);
+      try {
+        if(!(await ensureByName(ev))){ renderCard(card); return; }
+        change(ev, cardNames(card), before !== 'all');
+        await save(ev);
+      } catch(err){
+        alert('Could not save: ' + err.message);
+        await loadEvents(true);
+      }
+      wrap.querySelectorAll('.gl-card').forEach(renderCard);
+      applyFilter();
     });
-    // The pane redraws its cards after edits; keep the search applied
-    new MutationObserver(() => apply()).observe(wrap, { childList: true });
-    wrap.addEventListener('change', e => { if(e.target.matches('.gl-category-select')) setTimeout(apply, 50); });
-    apply();
+    $('gls-q').addEventListener('input', applyFilter);
+    $('gls-filter').addEventListener('change', applyFilter);
+    $('gls-apply').addEventListener('click', async () => {
+      const ev = evs.find(x => x.id === $('gls-ev').value);
+      const on = $('gls-act').value === 'add';
+      const list = shown.slice();
+      if(!ev || !list.length) return;
+      const people = list.flatMap(cardNames);
+      if(!confirm(`${on ? 'Invite' : 'Remove'} ${people.length} people in ${list.length} household${list.length === 1 ? '' : 's'} ${on ? 'to' : 'from'} ${ev.name}?`)) return;
+      try {
+        if(!(await ensureByName(ev))) return;
+        change(ev, people, on);
+        await save(ev);
+      } catch(err){
+        alert('Could not save: ' + err.message);
+        await loadEvents(true);
+      }
+      wrap.querySelectorAll('.gl-card').forEach(renderCard);
+      applyFilter();
+    });
+    // The pane redraws its cards after edits and each time it loads; add the boxes back
+    new MutationObserver(muts => {
+      if(muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n.classList.contains('gl-card')))) redraw();
+    }).observe(wrap, { childList: true });
+    redraw();
   })();
 
   async function openImport(){
@@ -7752,11 +7879,11 @@ html.seal-on .seal-splash::after{
       const names = [...new Set(l.names.map(tidyName).filter(Boolean))];
       const hit = existing.find(e => norm(e.name) === norm(l.label));
       if(hit){
-        await fm.setDoc(fm.doc(db, 'events', hit.id), { guests: names }, { merge: true });
+        await fm.setDoc(fm.doc(db, 'events', hit.id), { guests: names, byName: true }, { merge: true });
         out.push(`${hit.name}: ${names.length} people invited.`);
       } else {
         const name = l.label.replace(/\b\w/g, c => c.toUpperCase());
-        const ref = await fm.addDoc(fm.collection(db, 'events'), { name, guests: names, categories: [] });
+        const ref = await fm.addDoc(fm.collection(db, 'events'), { name, guests: names, byName: true, categories: [] });
         existing.push({ id: ref.id, name });
         out.push(`Added ${name} with ${names.length} people invited.`);
       }

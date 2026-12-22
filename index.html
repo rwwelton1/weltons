@@ -2928,6 +2928,9 @@ html.seal-on .seal-splash::after{
         b.setAttribute('aria-checked','true');
         currentEventResponses[eventId] = currentEventResponses[eventId] || {};
         currentEventResponses[eventId][name] = b.dataset.val;
+        const row = b.closest('.party-guest');
+        if(row) row.classList.remove('needs-answer');
+        if(!document.querySelector('#rsvp .needs-answer')) submitErr.textContent = '';
       });
     });
   }
@@ -3101,6 +3104,34 @@ html.seal-on .seal-splash::after{
       return;
     }
 
+    // Everyone coming to the wedding who's invited to an extra event (the rehearsal
+    // dinner, the bridal lunch) answers it too, so the headcount on the admin page
+    // has no gaps. Guests who decline the wedding aren't asked.
+    const shownEvents = eligibleEvents().filter(ev => currentDisplayNames.some(n => eventInvites(ev, n)));
+    const eventMissing = [];
+    shownEvents.forEach(ev => {
+      currentDisplayNames.forEach((n, i) => {
+        if(currentResponses[n] !== 'yes' || !eventInvites(ev, n)) return;
+        const v = (currentEventResponses[ev.id] || {})[n];
+        if(v === 'yes' || v === 'no') return;
+        eventMissing.push({ ev, n, i });
+      });
+    });
+    if(eventMissing.length){
+      document.querySelectorAll('#eventBlocks .party-guest').forEach(row => row.classList.remove('needs-answer'));
+      eventMissing.forEach(m => {
+        const b = document.querySelector(`#eventBlocks button[data-event="${m.ev.id}"][data-name="${m.i}"]`);
+        const row = b && b.closest('.party-guest');
+        if(row) row.classList.add('needs-answer');
+      });
+      const byEvent = [...new Set(eventMissing.map(m => m.ev))].map(ev =>
+        `${listNames([...new Set(eventMissing.filter(m => m.ev === ev).map(m => m.n))])} for ${ev.name}`);
+      submitErr.textContent = `Please choose an answer for ${byEvent.join(', and ')}.`;
+      const first = document.querySelector('#eventBlocks .needs-answer');
+      if(first) first.scrollIntoView({ behavior:'smooth', block:'center' });
+      return;
+    }
+
     const btn = document.getElementById('submitBtn');
     btn.textContent = 'Saving…';
     btn.disabled = true;
@@ -3247,6 +3278,198 @@ html.seal-on .seal-splash::after{
     console.warn('Firebase unavailable (likely local preview):', e.message);
     if(window._fbReadyDone) window._fbReadyDone();
   }
+</script>
+<!-- ============================================================
+     EXTRA EVENT REPLIES (admin page)
+     A section in the admin page (Guests → Extra event replies) with a
+     headcount for each extra event on the RSVP, such as the rehearsal
+     dinner and the bridal lunch: who's coming, who isn't, and who
+     hasn't answered yet, plus a CSV of each list. Read-only: it reads
+     the "events", "parties" and "rsvps" collections and writes nothing.
+     ============================================================ -->
+<style>
+  .evr-wrap{display:flex;flex-direction:column;gap:22px}
+  .evr-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .evr-top p{margin:0;color:var(--ink-soft);font-size:.9rem}
+  .evr-card{border:1px solid var(--line);background:var(--shell);padding:18px 18px 8px}
+  .evr-card h3{font-family:var(--serif);font-size:1.3rem;margin:0 0 4px}
+  .evr-meta{font-size:.82rem;color:var(--ink-soft);margin-bottom:14px}
+  .evr-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .evr-stat{border:1px solid var(--line);background:var(--ivory);padding:10px 12px;text-align:center}
+  .evr-stat b{display:block;font-family:var(--serif);font-size:1.6rem;font-weight:400;line-height:1.1}
+  .evr-stat span{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+  .evr-stat.yes b{color:var(--sage-deep)}
+  .evr-stat.no b{color:var(--rose-ink)}
+  .evr-card details{border-top:1px solid var(--line);padding:10px 0}
+  .evr-card summary{cursor:pointer;font-size:.9rem;min-height:32px;display:flex;align-items:center}
+  .evr-card ul{list-style:none;margin:8px 0 4px;padding:0;columns:2;column-gap:20px;font-size:.9rem;line-height:1.7}
+  .evr-card li small{color:var(--ink-soft)}
+  .evr-actions{display:flex;justify-content:flex-end;padding:8px 0 10px}
+  .evr-btn{font:inherit;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;padding:9px 16px;min-height:40px;border:1px solid var(--line);background:var(--ivory);color:var(--ink);cursor:pointer}
+  .evr-btn:hover{border-color:var(--ink)}
+  .evr-empty{color:var(--ink-soft);font-size:.92rem;padding:10px 0}
+  @media(max-width:600px){ .evr-card ul{columns:1} }
+</style>
+<script>
+(function(){
+  const FB = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // Same matching the RSVP form uses, so "Jane Doe (plus one)" and "jane doe" are one person.
+  const norm = n => String(n || '').replace(/\([^)]*\)/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const byName = (a, b) => a.name.localeCompare(b.name);
+
+  let fm = null, db = null, body = null, lastData = null;
+
+  async function ensureDb(){
+    if(db) return;
+    const appMod = await import(FB + 'firebase-app.js');
+    fm = await import(FB + 'firebase-firestore.js');
+    // The admin sign-in uses this named app; reading through it means the
+    // Firestore rules see the admin's login.
+    db = fm.getFirestore(appMod.getApp('admin-app-v3'));
+  }
+
+  async function loadData(){
+    await ensureDb();
+    const [es, ps, rs] = await Promise.all([
+      fm.getDocs(fm.collection(db, 'events')),
+      fm.getDocs(fm.collection(db, 'parties')),
+      fm.getDocs(fm.collection(db, 'rsvps')),
+    ]);
+    return {
+      events:  es.docs.map(d => ({ id: d.id, ...d.data() })),
+      parties: ps.docs.map(d => ({ id: d.id, ...d.data() })),
+      rsvps:   rs.docs.map(d => d.data()),
+    };
+  }
+
+  // Everyone invited to one event: its named guest list when it has one,
+  // otherwise every guest in a party with a matching tag (or everyone, untagged).
+  function invitedTo(ev, parties){
+    if(Array.isArray(ev.guests) && ev.guests.length) return ev.guests.map(String);
+    const cats = Array.isArray(ev.categories) ? ev.categories : [];
+    return parties
+      .filter(p => !cats.length || cats.includes(p.category))
+      .flatMap(p => p.names || []);
+  }
+
+  function tally(ev, data){
+    // Latest answer per guest name across all saved RSVPs
+    const answers = new Map();
+    data.rsvps.forEach(r => (r.responses || []).forEach(g => {
+      if(g && g.name) answers.set(norm(g.name), { name: g.name, attending: g.attending, ev: (g.events || {})[ev.id] });
+    }));
+    const seen = new Set();
+    const coming = [], notComing = [], waiting = [];
+    invitedTo(ev, data.parties).forEach(name => {
+      const k = norm(name);
+      if(!k || seen.has(k)) return;
+      seen.add(k);
+      const a = answers.get(k);
+      if(a && a.ev === 'yes') coming.push({ name });
+      else if(a && a.ev === 'no') notComing.push({ name });
+      else if(a && a.attending === 'no') notComing.push({ name, why: 'not coming to the wedding' });
+      else waiting.push({ name, why: a ? 'replied to the RSVP without answering this' : '' });
+    });
+    // Someone who answered yes but isn't on the list (the list changed after they replied)
+    answers.forEach((a, k) => {
+      if(!seen.has(k) && a.ev === 'yes'){ seen.add(k); coming.push({ name: a.name, why: 'not on the current list' }); }
+    });
+    return { coming: coming.sort(byName), notComing: notComing.sort(byName), waiting: waiting.sort(byName) };
+  }
+
+  function whenLine(ev){
+    const parts = [];
+    if(ev.datetime){
+      const d = new Date(ev.datetime);
+      if(!isNaN(d)) parts.push(d.toLocaleDateString(undefined, { weekday:'short', month:'long', day:'numeric' }) + ' at ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }));
+    }
+    if(ev.venue) parts.push(ev.venue);
+    return parts.join(', ');
+  }
+
+  function listHtml(title, list, open){
+    if(!list.length) return '';
+    return `<details${open ? ' open' : ''}><summary>${esc(title)} (${list.length})</summary><ul>${
+      list.map(g => `<li>${esc(g.name)}${g.why ? ` <small>· ${esc(g.why)}</small>` : ''}</li>`).join('')
+    }</ul></details>`;
+  }
+
+  function downloadCsv(ev, t){
+    const rows = [['Name', 'Answer', 'Note']];
+    t.coming.forEach(g => rows.push([g.name, 'Coming', g.why || '']));
+    t.notComing.forEach(g => rows.push([g.name, 'Not coming', g.why || '']));
+    t.waiting.forEach(g => rows.push([g.name, 'No answer yet', g.why || '']));
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+    a.download = (String(ev.name || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'event') + '-replies.csv';
+    a.click();
+  }
+
+  function render(){
+    if(!body) return;
+    const data = lastData;
+    const events = data.events.slice().sort((a, b) =>
+      (/rehearsal/i.test(b.name) - /rehearsal/i.test(a.name)) || String(a.name).localeCompare(String(b.name)));
+    if(!events.length){
+      body.innerHTML = `<p class="evr-empty">There are no extra events yet. Add one under Extra events, or import the guest list with its Rehearsal Dinner tab.</p>`;
+      return;
+    }
+    const tallies = events.map(ev => tally(ev, data));
+    body.innerHTML = `<div class="evr-wrap">
+      <div class="evr-top"><p>Answers from the RSVP form, as of when you opened this page.</p><button type="button" class="evr-btn" data-evr-refresh>Refresh</button></div>
+      ${events.map((ev, i) => {
+        const t = tallies[i];
+        return `<div class="evr-card">
+          <h3>${esc(ev.name || 'Extra event')}</h3>
+          ${whenLine(ev) ? `<div class="evr-meta">${esc(whenLine(ev))}</div>` : ''}
+          <div class="evr-stats">
+            <div class="evr-stat yes"><b>${t.coming.length}</b><span>Coming</span></div>
+            <div class="evr-stat no"><b>${t.notComing.length}</b><span>Not coming</span></div>
+            <div class="evr-stat"><b>${t.waiting.length}</b><span>No answer yet</span></div>
+          </div>
+          ${listHtml('Coming', t.coming, true)}
+          ${listHtml('Not coming', t.notComing, false)}
+          ${listHtml('No answer yet', t.waiting, false)}
+          <div class="evr-actions"><button type="button" class="evr-btn" data-evr-csv="${i}">Download CSV</button></div>
+        </div>`;
+      }).join('')}
+    </div>`;
+    body.querySelector('[data-evr-refresh]').addEventListener('click', refresh);
+    body.querySelectorAll('[data-evr-csv]').forEach(b =>
+      b.addEventListener('click', () => downloadCsv(events[+b.dataset.evrCsv], tallies[+b.dataset.evrCsv])));
+  }
+
+  async function refresh(){
+    if(!body) return;
+    body.innerHTML = '<p class="evr-empty">Loading replies…</p>';
+    try {
+      lastData = await loadData();
+      render();
+    } catch(e){
+      console.error('Extra event replies:', e);
+      body.innerHTML = /permission|insufficient/i.test(String(e && (e.code || e.message)))
+        ? '<p class="evr-empty">Firebase didn\'t allow reading the replies. Make sure you\'re signed in to admin, then tap Refresh.</p>'
+        : '<p class="evr-empty">Couldn\'t load the replies just now. Check your connection, then tap Refresh.</p>';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'evr-btn'; b.textContent = 'Refresh';
+      b.addEventListener('click', refresh);
+      body.appendChild(b);
+    }
+  }
+
+  const def = {
+    id: 'event-replies',
+    group: 'Guests',
+    label: 'Extra event replies',
+    description: 'Headcount for the rehearsal dinner and other extra events: who\'s coming, who isn\'t, and who hasn\'t answered.',
+    render(el){ body = el; },
+    onShow(el){ body = el; refresh(); },
+  };
+  if(window.weltonAdmin) window.weltonAdmin.addSection(def);
+  else (window.weltonAdminQueue = window.weltonAdminQueue || []).push(def);
+})();
 </script>
 <!-- ============================================================
      WEDDING PARTY PORTAL

@@ -6101,6 +6101,15 @@ html.seal-on .seal-splash::after{
   #st-import textarea{width:100%;min-height:180px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-family:ui-monospace,Menlo,monospace;font-size:.74rem;color:var(--ink);background:var(--ivory)}
   #st-import .st-radio{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:.84rem}
   #st-import .st-preview{font-size:.78rem;color:var(--ink-soft);margin:8px 0 12px;line-height:1.5}
+  /* Guest list search + bulk category */
+  .gls-bar{background:var(--shell);border-radius:8px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+  .gls-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .gls-bar input[type=search]{flex:1;min-width:180px;padding:11px 14px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:16px;color:var(--ink);background:var(--ivory)}
+  .gls-bar select{padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:14px;color:var(--ink);background:var(--ivory)}
+  .gls-bar .gls-count{font-size:.74rem;color:var(--ink-soft)}
+  .gls-bar button{background:var(--rose-ink);border:1px solid var(--rose-ink);color:#fff;border-radius:6px;padding:9px 14px;font-family:var(--sans);font-size:.78rem;cursor:pointer}
+  .gls-bar button:disabled{opacity:.5;cursor:default}
+  .gls-bar label{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep)}
   #st-import p{font-size:.82rem;line-height:1.55;margin-bottom:10px}
   #st-import .st-imp-check{display:flex;gap:8px;align-items:flex-start;font-size:.82rem;line-height:1.45;margin:0 0 10px}
   #st-import .st-imp-check input{margin-top:3px}
@@ -6955,6 +6964,81 @@ html.seal-on .seal-splash::after{
   }
   $('st-imp-text').addEventListener('input', importPreview);
   document.querySelectorAll('input[name=st-imp-kind]').forEach(r => r.addEventListener('change', importPreview));
+  // ---------------------------------------------------------------- guest list search
+  // A live search and category filter above the Guest list pane's cards, plus a way
+  // to set the category for every household shown at once. Categories are saved by
+  // the pane's own category menus, so its saving and caching stay as they are.
+  (function(){
+    const pane = $('pane-guestlist'), wrap = $('gl-table-wrap');
+    if(!pane || !wrap) return;
+    const CATS = ['Wedding Party', 'Bridal Party', "Groom's Party", "Bride's Family", "Groom's Family"];
+    const bar = document.createElement('div');
+    bar.className = 'gls-bar';
+    bar.innerHTML = `
+      <div class="gls-row">
+        <input type="search" id="gls-q" placeholder="Search names or households" autocomplete="off" aria-label="Search the guest list">
+        <select id="gls-filter" aria-label="Show category">
+          <option value="*">All categories</option><option value="">No category</option>
+          ${CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="gls-row">
+        <span class="gls-count" id="gls-count"></span>
+      </div>
+      <div class="gls-row">
+        <label for="gls-set">Set shown to</label>
+        <select id="gls-set" aria-label="Category to set">
+          ${CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}<option value="">No category</option>
+        </select>
+        <button type="button" id="gls-apply">Apply</button>
+      </div>`;
+    const anchor = $('gl-newgroup') || wrap;
+    anchor.parentNode.insertBefore(bar, anchor);
+    const norm = t => String(t || '').toLowerCase().replace(/[\u2019']/g, "'").replace(/["\u201c\u201d]/g, '').replace(/\s+/g, ' ');
+    let shown = [];
+    function apply(){
+      const toks = norm($('gls-q').value).trim().split(' ').filter(Boolean);
+      const f = $('gls-filter').value;
+      const cards = [...wrap.querySelectorAll('.gl-card')];
+      shown = cards.filter(card => {
+        const sel = card.querySelector('.gl-category-select');
+        const cat = sel ? sel.value : '';
+        if(f !== '*' && cat !== f) return false;
+        if(!toks.length) return true;
+        const names = [...card.querySelectorAll('.gl-chip-name')].map(e => e.textContent).join(' ');
+        const label = (card.querySelector('.gl-card-label') || {}).textContent || '';
+        const hay = norm(names + ' ' + label + ' ' + (cat || 'no category'));
+        const words = hay.split(/[\s&-]+/);
+        return toks.every(t => words.some(w => w.startsWith(t)) || hay.includes(t));
+      });
+      const set = new Set(shown);
+      cards.forEach(c => { c.style.display = set.has(c) ? '' : 'none'; });
+      const people = shown.reduce((n, c) => n + c.querySelectorAll('.gl-chip').length, 0);
+      $('gls-count').textContent = cards.length
+        ? `Showing ${shown.length} of ${cards.length} households (${people} ${people === 1 ? 'person' : 'people'})`
+        : '';
+      $('gls-apply').disabled = !shown.length;
+      $('gls-apply').textContent = shown.length ? `Apply to ${shown.length}` : 'Apply';
+    }
+    $('gls-q').addEventListener('input', apply);
+    $('gls-filter').addEventListener('change', apply);
+    $('gls-apply').addEventListener('click', () => {
+      const cat = $('gls-set').value;
+      const list = shown.slice();
+      if(!list.length) return;
+      if(!confirm(`Set ${list.length} household${list.length === 1 ? '' : 's'} to ${cat || 'No category'}?`)) return;
+      list.forEach(card => {
+        const sel = card.querySelector('.gl-category-select');
+        if(sel && sel.value !== cat){ sel.value = cat; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+      setTimeout(apply, 50);
+    });
+    // The pane redraws its cards after edits; keep the search applied
+    new MutationObserver(() => apply()).observe(wrap, { childList: true });
+    wrap.addEventListener('change', e => { if(e.target.matches('.gl-category-select')) setTimeout(apply, 50); });
+    apply();
+  })();
+
   async function openImport(){
     $('st-import').classList.add('visible');
     importPreview();

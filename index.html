@@ -6155,7 +6155,12 @@ html.seal-on .seal-splash::after{
         <label><input type="radio" name="st-imp-kind" value="guests" checked> This is the whole guest list (replaces any earlier import)</label>
         <label><input type="radio" name="st-imp-kind" value="rehearsal"> This is the rehearsal dinner list</label>
       </div>
-      <label class="st-imp-check" id="st-imp-parties-row"><input type="checkbox" id="st-imp-parties" checked> Also add each new household to the RSVP guest list, so they can find their invitation. People already on it are left as they are.</label>
+      <div class="st-radio" id="st-imp-parties-row">
+        <b style="font-weight:500">RSVP guest list (who can find an invitation)</b>
+        <label><input type="radio" name="st-imp-mode" value="add" checked> Add new households, and leave everyone already on it as they are</label>
+        <label><input type="radio" name="st-imp-mode" value="replace"> Replace the whole RSVP guest list with this one</label>
+        <label><input type="radio" name="st-imp-mode" value="none"> Don't change the RSVP guest list (seating only)</label>
+      </div>
       <textarea id="st-imp-text" placeholder="Paste here"></textarea>
       <div class="st-preview" id="st-imp-preview">Nothing pasted yet.</div>
       <button class="btn" id="st-imp-save" style="font-size:.68rem;padding:11px 20px">Import</button>
@@ -6949,7 +6954,14 @@ html.seal-on .seal-splash::after{
           importedAt: new Date().toISOString() });
         guestbook = clean.map(r => ({ name: r.name, side: r.side, category: r.category, household: r.household }));
         summary = `Saved ${clean.length} guests for seating.`;
-        if($('st-imp-parties').checked){
+        const mode = document.querySelector('input[name=st-imp-mode]:checked').value;
+        if(mode === 'replace'){
+          const res = await replaceGuestList(clean);
+          if(res === null){ btn.disabled = false; btn.textContent = 'Import'; return; }
+          summary += ` Removed ${res.removed} households from the RSVP guest list and added ${res.people} people in ${res.households} households.`;
+          if(res.kept.length) summary += ` Kept because they've already replied: ${res.kept.join(', ')}.`;
+          dashLoaded = false;
+        } else if(mode === 'add'){
           const res = await addHouseholdsToGuestList(clean);
           summary += ` Added ${res.people} people in ${res.households} households to the RSVP guest list.`;
           if(res.leftovers.length) summary += ` Their household is already on the guest list, so add these by hand if they belong: ${res.leftovers.join(', ')}.`;
@@ -7020,6 +7032,23 @@ html.seal-on .seal-splash::after{
       added++; people += names.length;
     }
     return { households: added, people, leftovers };
+  }
+  // Deletes every party on the RSVP guest list (except any that already has an RSVP
+  // saved) and then adds the pasted households. Asks first, because it can't be undone.
+  async function replaceGuestList(rows){
+    const snap = await fm.getDocs(fm.collection(db, 'parties'));
+    const rs = await fm.getDocs(fm.collection(db, 'rsvps'));
+    const replied = new Set(rs.docs.map(d => d.id));
+    const keep = snap.docs.filter(d => replied.has(d.id));
+    const drop = snap.docs.filter(d => !replied.has(d.id));
+    const households = new Set(rows.filter(r => !isVendor(r) && !/^(bride|groom)$/i.test(r.category)).map(r => r.household)).size;
+    const msg = `This deletes ${drop.length} household${drop.length === 1 ? '' : 's'} now on the RSVP guest list`
+      + (keep.length ? ` (keeping ${keep.length} that already replied)` : '')
+      + ` and adds about ${households} households from your paste. It can't be undone. Go ahead?`;
+    if(!confirm(msg)) return null;
+    for(const d of drop) await fm.deleteDoc(fm.doc(db, 'parties', d.id));
+    const res = await addHouseholdsToGuestList(rows);
+    return { ...res, removed: drop.length, kept: keep.map(d => (d.data().names || []).join(' & ')) };
   }
   async function reloadGuests(){
     const keep = charts;

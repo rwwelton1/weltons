@@ -6088,6 +6088,8 @@ html.seal-on .seal-splash::after{
   #st-import .st-radio{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:.84rem}
   #st-import .st-preview{font-size:.78rem;color:var(--ink-soft);margin:8px 0 12px;line-height:1.5}
   #st-import p{font-size:.82rem;line-height:1.55;margin-bottom:10px}
+  #st-import .st-imp-check{display:flex;gap:8px;align-items:flex-start;font-size:.82rem;line-height:1.45;margin:0 0 10px}
+  #st-import .st-imp-check input{margin-top:3px}
 </style>
 
 <div id="adm-hub" role="dialog" aria-modal="true" aria-label="Wedding admin">
@@ -6148,12 +6150,18 @@ html.seal-on .seal-splash::after{
       <button class="am2-close" id="st-import-close" aria-label="Close import">✕</button>
     </div>
     <div class="am2-body">
-      <p>Open your guest list spreadsheet, click a tab, select everything (Ctrl+A or ⌘A), copy it, and paste it below. Names, sides, categories and households are read from the columns headed <em>Name</em>, <em>Party</em>, <em>Category</em> and <em>Addresses</em>. Addresses are only used to tell households apart and are never saved.</p>
+      <p>Paste the guest list text you were sent, or copy a whole tab of your spreadsheet (select everything, copy) and paste it here. From a spreadsheet, names, sides, categories and households are read from the columns headed <em>Name</em>, <em>Party</em>, <em>Category</em> and <em>Addresses</em>. Addresses are only used to tell households apart and are never saved.</p>
       <div class="st-radio">
         <label><input type="radio" name="st-imp-kind" value="guests" checked> This is the whole guest list (replaces any earlier import)</label>
         <label><input type="radio" name="st-imp-kind" value="rehearsal"> This is the rehearsal dinner list</label>
       </div>
-      <textarea id="st-imp-text" placeholder="Paste the copied tab here"></textarea>
+      <div class="st-radio" id="st-imp-parties-row">
+        <b style="font-weight:500">RSVP guest list (who can find an invitation)</b>
+        <label><input type="radio" name="st-imp-mode" value="add" checked> Add new households, and leave everyone already on it as they are</label>
+        <label><input type="radio" name="st-imp-mode" value="replace"> Replace the whole RSVP guest list with this one</label>
+        <label><input type="radio" name="st-imp-mode" value="none"> Don't change the RSVP guest list (seating only)</label>
+      </div>
+      <textarea id="st-imp-text" placeholder="Paste here"></textarea>
       <div class="st-preview" id="st-imp-preview">Nothing pasted yet.</div>
       <button class="btn" id="st-imp-save" style="font-size:.68rem;padding:11px 20px">Import</button>
     </div>
@@ -6194,7 +6202,7 @@ html.seal-on .seal-splash::after{
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const keyOf = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const keyOf = n => cleanName(n).toLowerCase();
   const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const clampSeats = n => Math.max(1, Math.min(MAX_SEATS, parseInt(n, 10) || 1));
   const chart = () => charts[chartId];
@@ -6852,7 +6860,31 @@ html.seal-on .seal-splash::after{
   // headed "Name" starts a block, so the Guest List tab's bride and groom halves both
   // come through. A new household starts on a row with an address or headcount (or a
   // "THE BRIDE"/"THE GROOM" row); rows under it without one belong to that household.
+  // The plain-text form: one household per line, e.g.
+  //   Bride: Taylor Sloop-Cabral [Matron of Honor] + Josh Cabral [Family]
+  // plus an optional "Rehearsal dinner: name; name; ..." line.
+  function parseLines(text){
+    const out = []; let hh = 0; let rehearsal = null;
+    text.replace(/\r/g, '').split('\n').forEach(line => {
+      const t = line.trim();
+      let m = t.match(/^rehearsal[^:]*:\s*(.+)$/i);
+      if(m){ rehearsal = m[1].split(/\s*;\s*/).map(x => x.trim()).filter(Boolean); return; }
+      m = t.match(/^(bride|groom|other)\s*:\s*(.+)$/i);
+      if(!m) return;
+      const side = /bride/i.test(m[1]) ? 'Bride' : /groom/i.test(m[1]) ? 'Groom' : '';
+      const id = 'r' + (++hh);
+      m[2].split(/\s\+\s/).forEach(part => {
+        const mm = part.trim().match(/^(.*?)\s*(?:\[([^\]]*)\])?$/);
+        if(mm && mm[1]) out.push({ name: mm[1].trim(), side, category: (mm[2] || '').trim(), household: id });
+      });
+    });
+    out.rehearsal = rehearsal;
+    return out;
+  }
+  const tidyName = n => String(n || '').replace(/\s*\((pending|potential)[^)]*\)/ig, '').replace(/\s+/g, ' ').trim();
+  const isVendor = r => /vendor/i.test(r.category) || /photographer|videographer|harpist|portraitist|pastor/i.test(r.name);
   function parseSheet(text){
+    if(/^\s*(bride|groom|other)\s*:/im.test(text)) return parseLines(text);
     const rows = text.replace(/\r/g, '').split('\n').map(l => l.split('\t'));
     const out = []; let hh = 0;
     let blocks = null;
@@ -6892,13 +6924,19 @@ html.seal-on .seal-splash::after{
     const households = new Set(rows.map(r => r.household)).size;
     const bride = rows.filter(r => r.side === 'Bride').length, groom = rows.filter(r => r.side === 'Groom').length;
     el.textContent = kind === 'guests'
-      ? `Found ${rows.length} guests in ${households} households${bride || groom ? ` (${bride} bride's side, ${groom} groom's side)` : ''}.`
+      ? `Found ${rows.length} guests in ${households} households${bride || groom ? ` (${bride} bride's side, ${groom} groom's side)` : ''}${rows.rehearsal ? `, and ${rows.rehearsal.length} people for the rehearsal dinner` : ''}.`
       : `Found ${rows.length} people for the rehearsal dinner.`;
+    $('st-imp-parties-row').style.display = kind === 'guests' ? '' : 'none';
     return rows;
   }
   $('st-imp-text').addEventListener('input', importPreview);
   document.querySelectorAll('input[name=st-imp-kind]').forEach(r => r.addEventListener('change', importPreview));
-  $('st-import-open').addEventListener('click', () => { $('st-import').classList.add('visible'); importPreview(); });
+  async function openImport(){
+    $('st-import').classList.add('visible');
+    importPreview();
+    if(!loaded){ try { await loadAll(); } catch(e){ /* the import shows its own error */ } }
+  }
+  $('st-import-open').addEventListener('click', openImport);
   $('st-import-close').addEventListener('click', () => $('st-import').classList.remove('visible'));
   $('st-imp-save').addEventListener('click', async () => {
     const rows = importPreview(); if(!rows.length) return;
@@ -6906,12 +6944,37 @@ html.seal-on .seal-splash::after{
     const btn = $('st-imp-save'); btn.disabled = true; btn.textContent = 'Importing…';
     try {
       await ensureDb();
+      let summary = '';
       if(kind === 'guests'){
         const seen = new Set();
-        const clean = rows.filter(r => { const k = keyOf(r.name); if(seen.has(k)) return false; seen.add(k); return true; })
-                          .map(r => ({ name: r.name, side: r.side, category: r.category, household: r.household }));
-        await fm.setDoc(fm.doc(db, 'seating', 'guestbook'), { guests: clean, importedAt: new Date().toISOString() });
-        guestbook = clean;
+        const clean = rows.map(r => ({ ...r, name: tidyName(r.name) }))
+                          .filter(r => { const k = keyOf(r.name); if(!k || seen.has(k)) return false; seen.add(k); return true; });
+        await fm.setDoc(fm.doc(db, 'seating', 'guestbook'), {
+          guests: clean.map(r => ({ name: r.name, side: r.side, category: r.category, household: r.household })),
+          importedAt: new Date().toISOString() });
+        guestbook = clean.map(r => ({ name: r.name, side: r.side, category: r.category, household: r.household }));
+        summary = `Saved ${clean.length} guests for seating.`;
+        const mode = document.querySelector('input[name=st-imp-mode]:checked').value;
+        if(mode === 'replace'){
+          const res = await replaceGuestList(clean);
+          if(res === null){ btn.disabled = false; btn.textContent = 'Import'; return; }
+          summary += ` Removed ${res.removed} households from the RSVP guest list and added ${res.people} people in ${res.households} households.`;
+          if(res.kept.length) summary += ` Kept because they've already replied: ${res.kept.join(', ')}.`;
+          dashLoaded = false;
+        } else if(mode === 'add'){
+          const res = await addHouseholdsToGuestList(clean);
+          summary += ` Added ${res.people} people in ${res.households} households to the RSVP guest list.`;
+          if(res.leftovers.length) summary += ` Their household is already on the guest list, so add these by hand if they belong: ${res.leftovers.join(', ')}.`;
+          dashLoaded = false;
+        }
+        if(rows.rehearsal && rows.rehearsal.length){
+          const c = charts['rehearsal-dinner'];
+          c.invited = [...new Set(rows.rehearsal.map(tidyName))];
+          c.filter = 'invited';
+          dirty.add('rehearsal-dinner');
+          await flush();
+          summary += ` Rehearsal dinner list set to ${c.invited.length} people.`;
+        }
       } else {
         const c = charts['rehearsal-dinner'];
         c.invited = [...new Set(rows.map(r => r.name))];
@@ -6927,14 +6990,66 @@ html.seal-on .seal-splash::after{
         await flush();
       }
       await reloadGuests();
-      $('st-import').classList.remove('visible');
       $('st-imp-text').value = '';
-      flash(kind === 'guests' ? `Imported ${rows.length} guests.` : `Rehearsal dinner list set to ${rows.length} people.`);
+      if(!summary) summary = `Rehearsal dinner list set to ${rows.length} people.`;
+      $('st-imp-preview').textContent = summary;
+      flash(summary.split('. ')[0] + '.');
     } catch(e){
       alert(isDenied(e) ? 'The database doesn\'t allow this yet. Add the seating rule from the pull request in Firebase, then try again.' : 'Could not import: ' + e.message);
     }
     btn.disabled = false; btn.textContent = 'Import';
   });
+  // Adds each household that has nobody on the RSVP guest list yet as one party, in the
+  // same shape the Guest List pane uses. The couple and vendors are left out. Family
+  // households get the Bride's/Groom's Family tag; wedding party tags are left to you,
+  // because extra events (like the bridal lunch) are offered by tag.
+  async function addHouseholdsToGuestList(rows){
+    const snap = await fm.getDocs(fm.collection(db, 'parties'));
+    const existing = new Set();
+    snap.docs.forEach(d => (d.data().names || []).forEach(n => existing.add(keyOf(n))));
+    const households = new Map();
+    rows.forEach(r => { if(!households.has(r.household)) households.set(r.household, []); households.get(r.household).push(r); });
+    let added = 0, people = 0; const leftovers = [];
+    for(const members of households.values()){
+      const list = members.filter(r => !isVendor(r) && !/^(bride|groom)$/i.test(r.category));
+      if(!list.length) continue;
+      if(list.some(r => existing.has(keyOf(r.name)))){
+        list.filter(r => !existing.has(keyOf(r.name))).forEach(r => leftovers.push(r.name));
+        continue;
+      }
+      const names = list.map(r => r.name);
+      const data = { names };
+      if(names.length > 1){
+        const ln = [...new Set(names.map(lastNameOf))];
+        data.label = ln.join(' & ') + ' Family';
+      }
+      if(list.every(r => /^family$/i.test(r.category))){
+        if(list[0].side === 'Bride') data.category = "Bride's Family";
+        else if(list[0].side === 'Groom') data.category = "Groom's Family";
+      }
+      await fm.addDoc(fm.collection(db, 'parties'), data);
+      names.forEach(n => existing.add(keyOf(n)));
+      added++; people += names.length;
+    }
+    return { households: added, people, leftovers };
+  }
+  // Deletes every party on the RSVP guest list (except any that already has an RSVP
+  // saved) and then adds the pasted households. Asks first, because it can't be undone.
+  async function replaceGuestList(rows){
+    const snap = await fm.getDocs(fm.collection(db, 'parties'));
+    const rs = await fm.getDocs(fm.collection(db, 'rsvps'));
+    const replied = new Set(rs.docs.map(d => d.id));
+    const keep = snap.docs.filter(d => replied.has(d.id));
+    const drop = snap.docs.filter(d => !replied.has(d.id));
+    const households = new Set(rows.filter(r => !isVendor(r) && !/^(bride|groom)$/i.test(r.category)).map(r => r.household)).size;
+    const msg = `This deletes ${drop.length} household${drop.length === 1 ? '' : 's'} now on the RSVP guest list`
+      + (keep.length ? ` (keeping ${keep.length} that already replied)` : '')
+      + ` and adds about ${households} households from your paste. It can't be undone. Go ahead?`;
+    if(!confirm(msg)) return null;
+    for(const d of drop) await fm.deleteDoc(fm.doc(db, 'parties', d.id));
+    const res = await addHouseholdsToGuestList(rows);
+    return { ...res, removed: drop.length, kept: keep.map(d => (d.data().names || []).join(' & ')) };
+  }
   async function reloadGuests(){
     const keep = charts;
     await loadAll();
@@ -6993,6 +7108,7 @@ html.seal-on .seal-splash::after{
       const info = DASH_INFO[name] || [tab ? tab.textContent.trim() : name, ''];
       items.push({ id: name, group:'Guests', label: info[0], desc: info[1], sec: 'adm-sec-dash-' + name, pane: p, show: loadDashboard });
     });
+    items.push({ id:'import', group:'Guests', label:'Import guest list', desc:'Bring in your spreadsheet: households, sides and the rehearsal dinner list.', action: openImport, ext:true });
     CHARTS.forEach(c => items.push({ id: 'seating-' + c.id, group:'Seating', label: c.label,
       desc: c.id === 'tate-house' ? 'Tables and seats for the reception.' : 'Tables and seats for the rehearsal dinner.',
       sec: 'adm-sec-seating', show: () => showSeating(c.id) }));

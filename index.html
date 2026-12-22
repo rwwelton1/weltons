@@ -1635,7 +1635,7 @@ html.seal-on .seal-splash::after{
     <div class="sched reveal" id="schedList" data-sched="sched">
       <div class="sched-day" data-editable-key="sched-day-fri">Friday, April 2</div>
       <div class="sched-row">
-        <div class="sched-time" data-editable-key="sched-0-time">8:30<small>PM</small></div>
+        <div class="sched-time" data-editable-key="sched-0-time">7:30<small>PM</small></div>
         <div class="sched-body"><h3 data-editable-key="sched-0-title">Welcome Party</h3><p class="place" data-editable-key="sched-0-place">Reformation Brewery</p><p class="note" data-editable-key="sched-0-note">Join us for a relaxed evening before the big day. All ages welcome — children are invited to this one.</p></div>
       </div>
       <div class="sched-day" data-editable-key="sched-day-sat">Saturday, April 3</div>
@@ -1819,7 +1819,7 @@ html.seal-on .seal-splash::after{
       </div>
       <div class="faq">
         <button aria-expanded="false"><span data-editable-key="faq-4-q">Will there be a shuttle?</span><span class="ic" aria-hidden="true"></span></button>
-        <div class="faq-ans" role="region"><p data-editable-key="faq-4-a">Yes. On Friday evening a shuttle runs to and from Reformation Brewery, where the welcome party begins at 8:30 PM. On Saturday, shuttles run to and from Tate House throughout the day. Pickup locations and departure times will be shared closer to the date.</p></div>
+        <div class="faq-ans" role="region"><p data-editable-key="faq-4-a">Yes. On Friday evening a shuttle runs to and from Reformation Brewery, where the welcome party begins at 7:30 PM. On Saturday, shuttles run to and from Tate House throughout the day. Pickup locations and departure times will be shared closer to the date.</p></div>
       </div>
       <div class="faq">
         <button aria-expanded="false"><span data-editable-key="faq-5-q">Can I take photos during the ceremony?</span><span class="ic" aria-hidden="true"></span></button>
@@ -2021,10 +2021,10 @@ html.seal-on .seal-splash::after{
   // "Add to Calendar" sheet most reliably; otherwise one is generated here.
   const CAL = {
     title:    "Grayson & Ryan's Wedding",
-    start:    '20270403T200000Z',   // 4:00 PM EDT
+    start:    '20270403T210000Z',   // 5:00 PM EDT
     end:      '20270404T023000Z',   // 10:30 PM EDT
     location: 'Tate House, 2973 GA-53, Tate, GA 30177',
-    details:  'Ceremony at 4:00 PM in the Tate House Gardens. Please be seated by 3:45 PM.'
+    details:  'Ceremony at 5:00 PM at Tate House, with cocktails, dinner and dancing to follow.'
   };
   function icsText(){
     const e = v => v.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\n/g,'\\n');
@@ -2193,7 +2193,7 @@ html.seal-on .seal-splash::after{
   document.addEventListener('sitecontent:loaded', () => tick());
 
   // ---- Countdown ----
-  const target = new Date('2027-04-03T16:00:00-04:00');
+  const target = new Date('2027-04-03T17:00:00-04:00');
   const cEl = document.getElementById('count');
   function tick(){
     if(updateDayOf()) return;
@@ -3391,8 +3391,61 @@ html.seal-on .seal-splash::after{
     .wp-kv .v{text-align:left}
     .wp-card{padding:44px 24px 36px}
   }
-</style>
 
+  /* ---- To-do list ----
+     Built-in items live in the HTML below. Once an item is added, removed or
+     moved in admin mode, the list is rebuilt from "layout-wptodo" in
+     siteContent, the same way the schedules work. Ticks are per device
+     (localStorage), so guests never write to Firestore. */
+  .wp-todo-intro{color:var(--ink-soft);font-size:.97rem;margin:-6px 0 20px}
+  .wp-todo-filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .wp-todo-filter button{
+    padding:8px 16px;border:1px solid var(--line);border-radius:30px;
+    background:transparent;color:var(--ink-soft);cursor:pointer;
+    font-family:var(--sans);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;
+  }
+  .wp-todo-filter button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
+  .wp-todo{list-style:none;margin:0;padding:0}
+  .wp-todo-item{
+    position:relative;display:grid;grid-template-columns:30px 1fr;gap:14px;align-items:start;
+    padding:15px 0;border-bottom:1px solid var(--line);
+  }
+  .wp-todo-item:first-child{border-top:1px solid var(--line)}
+  .wp-todo-item[hidden]{display:none}
+  .wp-todo-cb{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+  .wp-todo-box{
+    grid-column:1;grid-row:1;width:24px;height:24px;margin-top:2px;cursor:pointer;
+    border:1.5px solid var(--sage-deep);border-radius:4px;background:var(--ivory);
+    display:grid;place-items:center;transition:.2s;
+  }
+  .wp-todo-box::after{content:"";width:6px;height:11px;margin-top:-3px;border:solid var(--ivory);border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
+  .wp-todo-cb:checked + .wp-todo-box{background:var(--sage-deep)}
+  .wp-todo-cb:checked + .wp-todo-box::after{opacity:1}
+  .wp-todo-cb:focus-visible + .wp-todo-box{outline:2px solid var(--sage-deep);outline-offset:2px}
+  .wp-todo-body{grid-column:2;min-width:0}
+  .wp-todo-task{font-family:var(--serif);font-size:1.1rem;line-height:1.35}
+  .wp-todo-item.done .wp-todo-task{color:var(--ink-soft);text-decoration:line-through;text-decoration-thickness:1px}
+  .wp-todo-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:5px;font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep)}
+  .wp-todo-who{color:var(--ink-soft)}
+  .wp-todo-progress{margin-top:16px;font-size:.9rem;color:var(--ink-soft)}
+  .todo-tools,.todo-add{display:none}
+  body.admin-mode .wp-todo-item{padding-right:120px}
+  body.admin-mode .todo-tools{display:flex;gap:4px;position:absolute;top:14px;right:0}
+  .todo-tools button{
+    width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;
+    background:var(--ivory);color:var(--ink-soft);cursor:pointer;font-size:.72rem;
+  }
+  .todo-tools button:disabled{opacity:.28;cursor:default}
+  body.admin-mode .todo-add{
+    display:inline-flex;margin:14px 0 0;padding:8px 16px;
+    border:1px dashed rgba(126,139,109,.55);border-radius:30px;background:transparent;
+    color:var(--sage-deep);cursor:pointer;
+    font-family:var(--sans);font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+  }
+  /* Every item stays visible while editing, whatever filter is picked */
+  body.admin-mode .wp-todo-item[hidden]{display:grid}
+  @media(max-width:640px){ .wp-todo-filter button{padding:9px 14px} }
+</style>
 <div id="wp-portal" role="dialog" aria-modal="true" aria-label="Wedding party portal">
 
   <!-- GATE -->
@@ -3440,7 +3493,7 @@ html.seal-on .seal-splash::after{
             </div>
           </div>
           <div class="sched-row">
-            <div class="sched-time" data-editable-key="wp-1-time">5:30<small>PM</small></div>
+            <div class="sched-time" data-editable-key="wp-1-time">5:00<small>PM</small></div>
             <div class="sched-body">
               <h3 data-editable-key="wp-1-title">Rehearsal Dinner</h3>
               <p class="place" data-editable-key="wp-1-place">To be confirmed</p>
@@ -3509,6 +3562,91 @@ html.seal-on .seal-splash::after{
             </ul>
           </div>
         </div>
+      </section>
+
+      <section class="wp-block" id="wp-todo-block">
+        <h2 data-editable-key="wp-h-todo">Your to-do list</h2>
+        <p class="wp-todo-intro" data-editable-key="wp-todo-intro">Tick things off as you go. Your ticks are saved on this phone or computer, so nobody else sees them.</p>
+        <div class="wp-todo-filter" role="group" aria-label="Show to-dos for">
+          <button type="button" data-side="all" aria-pressed="true">Everything</button>
+          <button type="button" data-side="her" aria-pressed="false">Bridesmaids</button>
+          <button type="button" data-side="his" aria-pressed="false">Groomsmen</button>
+        </div>
+        <ul class="wp-todo" id="wpTodoList">
+          <li class="wp-todo-item" data-todo-id="0">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-0">
+            <label class="wp-todo-box" for="wptodo-cb-0"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-0-task">RSVP on the website, for yourself and your plus one</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-0-due">By February 3, 2027</span><span class="wp-todo-who" data-editable-key="wptodo-0-who">Everyone</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="1">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-1">
+            <label class="wp-todo-box" for="wptodo-cb-1"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-1-task">Book your room in the Sloop - Welton hotel block</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-1-due">As soon as you can</span><span class="wp-todo-who" data-editable-key="wptodo-1-who">Everyone</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="2">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-2">
+            <label class="wp-todo-box" for="wptodo-cb-2"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-2-task">Plan to arrive Thursday evening, since the rehearsal is Friday morning</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-2-due">When you book travel</span><span class="wp-todo-who" data-editable-key="wptodo-2-who">Everyone</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="3">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-3">
+            <label class="wp-todo-box" for="wptodo-cb-3"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-3-task">Send Grayson a photo of your dress before you order it</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-3-due">Before you buy</span><span class="wp-todo-who" data-editable-key="wptodo-3-who">Bridesmaids</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="4">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-4">
+            <label class="wp-todo-box" for="wptodo-cb-4"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-4-task">Order your floor-length dress in dusty rose or sage</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-4-due">By December 1, 2026</span><span class="wp-todo-who" data-editable-key="wptodo-4-who">Bridesmaids</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="5">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-5">
+            <label class="wp-todo-box" for="wptodo-cb-5"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-5-task">Book alterations once your dress arrives</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-5-due">Leave a few weeks</span><span class="wp-todo-who" data-editable-key="wptodo-5-who">Bridesmaids</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="6">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-6">
+            <label class="wp-todo-box" for="wptodo-cb-6"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-6-task">Get measured for your suit using the group code</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-6-due">By January 15, 2027</span><span class="wp-todo-who" data-editable-key="wptodo-6-who">Groomsmen</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="7">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-7">
+            <label class="wp-todo-box" for="wptodo-cb-7"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-7-task">Find black oxfords and charcoal socks</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-7-due">Before the weekend</span><span class="wp-todo-who" data-editable-key="wptodo-7-who">Groomsmen</span></p>
+            </div>
+          </li>
+          <li class="wp-todo-item" data-todo-id="8">
+            <input type="checkbox" class="wp-todo-cb" id="wptodo-cb-8">
+            <label class="wp-todo-box" for="wptodo-cb-8"><span class="sr-only">Done</span></label>
+            <div class="wp-todo-body">
+              <p class="wp-todo-task" data-editable-key="wptodo-8-task">Join the wedding party group chat</p>
+              <p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="wptodo-8-due">Anytime</span><span class="wp-todo-who" data-editable-key="wptodo-8-who">Everyone</span></p>
+            </div>
+          </li>
+        </ul>
+        <p class="wp-todo-progress" id="wpTodoProgress" aria-live="polite"></p>
       </section>
 
       <section class="wp-block">
@@ -3673,6 +3811,83 @@ html.seal-on .seal-splash::after{
   };
 })();
 </script>
+
+<script>
+/* ------------------------------------------------------------
+   WEDDING PARTY TO-DO LIST — ticks, side filter and progress.
+   Ticks are kept in this browser only (localStorage "wp-todo-done"),
+   keyed by item id, so nothing a guest does is sent anywhere.
+   The admin code re-renders the list after structural edits and
+   calls window.wpTodoRefresh() so ticks and filters reapply.
+   ------------------------------------------------------------ */
+(function(){
+  const list = document.getElementById('wpTodoList');
+  if(!list) return;
+  const progress = document.getElementById('wpTodoProgress');
+  const filter = document.querySelector('.wp-todo-filter');
+  const DONE = 'wp-todo-done', SIDE = 'wp-todo-side';
+
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e){ return d; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+
+  // Which side an item belongs to comes from its editable "who" label
+  function sideOf(item){
+    const who = ((item.querySelector('.wp-todo-who') || {}).textContent || '').toLowerCase();
+    if(/groom|\bhis\b|\bmen\b|guys/.test(who)) return 'his';
+    if(/brid|\bher\b|ladies|maid|women/.test(who)) return 'her';
+    return 'all';
+  }
+
+  function refresh(){
+    const done = read(DONE, {});
+    const side = read(SIDE, 'all');
+    if(filter) filter.querySelectorAll('button').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.side === side)));
+    let shown = 0, ticked = 0;
+    list.querySelectorAll('.wp-todo-item').forEach(item => {
+      const id = item.getAttribute('data-todo-id');
+      const cb = item.querySelector('.wp-todo-cb');
+      const isDone = !!done[id];
+      if(cb){
+        cb.checked = isDone;
+        cb.setAttribute('aria-label', ((item.querySelector('.wp-todo-task') || {}).textContent || 'To-do').trim());
+      }
+      item.classList.toggle('done', isDone);
+      const s = sideOf(item);
+      const visible = side === 'all' || s === 'all' || s === side;
+      item.hidden = !visible;
+      if(visible){ shown++; if(isDone) ticked++; }
+    });
+    if(progress){
+      progress.textContent = !shown ? '' :
+        ticked === shown ? 'All done. Thank you!' : `${ticked} of ${shown} done`;
+    }
+  }
+
+  // Delegated, so it keeps working after the admin code rebuilds the list
+  list.addEventListener('change', e => {
+    if(!e.target.classList.contains('wp-todo-cb')) return;
+    const id = e.target.closest('.wp-todo-item').getAttribute('data-todo-id');
+    const done = read(DONE, {});
+    if(e.target.checked) done[id] = true; else delete done[id];
+    write(DONE, done);
+    refresh();
+  });
+
+  if(filter) filter.addEventListener('click', e => {
+    const b = e.target.closest('button[data-side]');
+    if(!b) return;
+    write(SIDE, b.dataset.side);
+    refresh();
+  });
+
+  // Saved text (including "who" labels) arrives after first paint
+  document.addEventListener('sitecontent:loaded', refresh);
+  window.wpTodoRefresh = refresh;
+  refresh();
+})();
+</script>
+
 
 <!-- ============================================================
      ADMIN MODE
@@ -4720,6 +4935,7 @@ html.seal-on .seal-splash::after{
     clearTimeout(saveTimer);
     document.querySelectorAll('[data-dirty]').forEach(el => el.removeAttribute('data-dirty'));
     SCHEDULES.forEach(renderSchedule);
+    renderTodos();
     wireEditables();
     setStatus('Saving…');
     try {
@@ -4731,6 +4947,116 @@ html.seal-on .seal-splash::after{
       console.error('Schedule save failed:', e);
       setStatus('Save failed');
     }
+  }
+
+
+  // ============================================================
+  //  WEDDING PARTY TO-DO LIST (structure)
+  //  Same idea as the schedules: built-in HTML until the first add, remove
+  //  or move, then the order lives in "layout-wptodo" (an array of ids) and
+  //  each item's text in wptodo-<id>-task / -due / -who.
+  // ============================================================
+  const TODO = { prefix:'wptodo', key:'layout-wptodo', el:document.getElementById('wpTodoList') };
+
+  function seedTodosFromDOM(){
+    const layout = [], text = {};
+    if(!TODO.el) return {};
+    TODO.el.querySelectorAll('.wp-todo-item').forEach(item => {
+      const id = item.getAttribute('data-todo-id') || uid();
+      layout.push({ id });
+      ['task','due','who'].forEach(f => {
+        const el = item.querySelector(`[data-editable-key="${TODO.prefix}-${id}-${f}"]`);
+        if(el) text[`${TODO.prefix}-${id}-${f}`] = el.innerHTML.trim();
+      });
+    });
+    return { [TODO.key]: layout, ...text };
+  }
+
+  function renderTodos(){
+    if(!TODO.el) return;
+    const layout = savedContent[TODO.key];
+    if(Array.isArray(layout) && layout.length){
+      const p = TODO.prefix;
+      const val = (id, f, fallback) => {
+        const v = savedContent[`${p}-${id}-${f}`];
+        return v === undefined || v === '' ? fallback : v;
+      };
+      TODO.el.innerHTML = layout.map(item => {
+        const id = esc(item.id);
+        return `<li class="wp-todo-item" data-todo-id="${id}">` +
+          `<input type="checkbox" class="wp-todo-cb" id="wptodo-cb-${id}">` +
+          `<label class="wp-todo-box" for="wptodo-cb-${id}"><span class="sr-only">Done</span></label>` +
+          `<div class="wp-todo-body">` +
+            `<p class="wp-todo-task" data-editable-key="${p}-${id}-task">${val(item.id,'task','New to-do')}</p>` +
+            `<p class="wp-todo-meta"><span class="wp-todo-due" data-editable-key="${p}-${id}-due">${val(item.id,'due','Anytime')}</span>` +
+            `<span class="wp-todo-who" data-editable-key="${p}-${id}-who">${val(item.id,'who','Everyone')}</span></p>` +
+          `</div>` +
+        `</li>`;
+      }).join('');
+    }
+    if(adminActive) wireTodos();
+    if(window.wpTodoRefresh) window.wpTodoRefresh();
+  }
+
+  function withTodoLayout(fn){
+    const seed = Array.isArray(savedContent[TODO.key]) && savedContent[TODO.key].length
+      ? {} : seedTodosFromDOM();
+    const base = seed[TODO.key] || savedContent[TODO.key];
+    const patch = fn(base.map(x => ({...x})));
+    if(!patch) return;
+    saveStructure({...seed, ...patch});
+  }
+
+  function wireTodos(){
+    const items = [...TODO.el.querySelectorAll('.wp-todo-item')];
+    items.forEach((item, i) => {
+      if(item.querySelector('.todo-tools')) return;
+      const id = item.getAttribute('data-todo-id');
+      item.insertAdjacentHTML('beforeend',
+        `<div class="todo-tools">` +
+          `<button type="button" class="tt-up" aria-label="Move up">↑</button>` +
+          `<button type="button" class="tt-down" aria-label="Move down">↓</button>` +
+          `<button type="button" class="tt-del" aria-label="Remove item">✕</button>` +
+        `</div>`);
+      const up = item.querySelector('.tt-up'), down = item.querySelector('.tt-down');
+      up.disabled = i === 0;
+      down.disabled = i === items.length - 1;
+      up.addEventListener('click', () => moveTodo(id, -1));
+      down.addEventListener('click', () => moveTodo(id, 1));
+      item.querySelector('.tt-del').addEventListener('click', () => {
+        const name = (item.querySelector('.wp-todo-task') || {}).textContent || 'this item';
+        if(confirm(`Remove “${name.trim()}” from the to-do list?`)) withTodoLayout(L => {
+          const next = L.filter(x => x.id !== id);
+          if(!next.length){ alert('The list needs at least one item. Edit this one instead.'); return null; }
+          return { [TODO.key]: next };
+        });
+      });
+    });
+    let add = TODO.el.parentNode.querySelector('.todo-add');
+    if(!add){
+      add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'todo-add';
+      add.textContent = '+ Add to-do';
+      TODO.el.after(add);
+      add.addEventListener('click', () => withTodoLayout(L => {
+        const id = uid();
+        L.push({ id });
+        return { [TODO.key]: L,
+          [`${TODO.prefix}-${id}-task`]: 'New to-do',
+          [`${TODO.prefix}-${id}-due`]:  'Anytime',
+          [`${TODO.prefix}-${id}-who`]:  'Everyone' };
+      }));
+    }
+  }
+
+  function moveTodo(id, dir){
+    withTodoLayout(L => {
+      const i = L.findIndex(x => x.id === id), j = i + dir;
+      if(i < 0 || j < 0 || j >= L.length) return null;
+      const tmp = L[i]; L[i] = L[j]; L[j] = tmp;
+      return { [TODO.key]: L };
+    });
   }
 
   // Seeds the layout on first use, then hands the current array to the caller
@@ -4915,6 +5241,7 @@ html.seal-on .seal-splash::after{
         dayOfLoaded = true;
         // Rebuild any schedule the couple has restructured, then apply text.
         SCHEDULES.forEach(renderSchedule);
+        renderTodos();
         buildEditableMap().forEach(({el,key}) => {
           if(savedContent[key]) el.innerHTML = savedContent[key];
         });
@@ -4992,6 +5319,11 @@ html.seal-on .seal-splash::after{
       }
       renderSchedule(cfg);
     });
+    // The to-do list gets its add/remove/move controls the same way
+    if(!Array.isArray(savedContent[TODO.key]) || !savedContent[TODO.key].length){
+      Object.assign(savedContent, seedTodosFromDOM());
+    }
+    renderTodos();
 
     // ---- Text editables (dynamic from data-editable-key) ----
     wireEditables();

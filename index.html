@@ -2800,10 +2800,18 @@ html.seal-on .seal-splash::after{
     return eventsCache;
   }
 
+  // An extra event can name exactly who's invited (ev.guests, set by the admin's guest
+  // list import). Then only those people see it; otherwise it goes by party tag.
+  const normGuestName = n => String(n || '').replace(/\([^)]*\)/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const hasGuestList = ev => Array.isArray(ev.guests) && ev.guests.length > 0;
+  function eventInvites(ev, name){
+    return !hasGuestList(ev) || ev.guests.some(g => normGuestName(g) === normGuestName(name));
+  }
   function eligibleEvents(){
     if(!eventsCache || !currentParty) return [];
-    return eventsCache.filter(ev =>
-      !ev.categories || !ev.categories.length || ev.categories.includes(currentParty.category)
+    return eventsCache.filter(ev => hasGuestList(ev)
+      ? (currentParty.names || []).some(n => eventInvites(ev, n))
+      : (!ev.categories || !ev.categories.length || ev.categories.includes(currentParty.category))
     );
   }
 
@@ -2870,7 +2878,11 @@ html.seal-on .seal-splash::after{
   function renderPlanInto(container, eventId){
     let html = '';
     let branchOpen = false;
-    currentDisplayPlan.forEach(block => {
+    const ev = eventId && (eventsCache || []).find(e => e.id === eventId);
+    const plan = !ev ? currentDisplayPlan : currentDisplayPlan
+      .map(block => ({ ...block, names: block.names.filter(n => eventInvites(ev, n)) }))
+      .filter(block => block.names.length);
+    plan.forEach(block => {
       if(block.indent && !branchOpen){ html += '<div class="party-branches">'; branchOpen = true; }
       if(!block.indent && branchOpen){ html += '</div>'; branchOpen = false; }
       if(block.cluster){
@@ -2885,7 +2897,7 @@ html.seal-on .seal-splash::after{
 
   function renderEventBlocks(){
     const wrap = document.getElementById('eventBlocks');
-    const events = eligibleEvents();
+    const events = eligibleEvents().filter(ev => currentDisplayNames.some(n => eventInvites(ev, n)));
     if(!events.length){ wrap.innerHTML = ''; return; }
 
     wrap.innerHTML = events.map(ev => {
@@ -5631,7 +5643,9 @@ html.seal-on .seal-splash::after{
         </div>
         ${ev.invite ? `<div class="ev-card-desc">${ev.invite}</div>` : ''}
         <div class="ev-card-cats">
-          ${(ev.categories && ev.categories.length)
+          ${(Array.isArray(ev.guests) && ev.guests.length)
+            ? `<span class="ev-card-cat-tag" title="${ev.guests.map(g => String(g).replace(/"/g, '&quot;')).join(', ')}">Invited by name: ${ev.guests.length} people (from the guest list import)</span>`
+            : (ev.categories && ev.categories.length)
             ? ev.categories.map(c => `<span class="ev-card-cat-tag"><i class="gl-cat-dot" data-cat="${c}"></i>${c}</span>`).join('')
             : '<span class="ev-card-cat-tag">Everyone</span>'}
         </div>
@@ -6864,13 +6878,20 @@ html.seal-on .seal-splash::after{
   //   Bride: Taylor Sloop-Cabral [Matron of Honor] + Josh Cabral [Family]
   // plus an optional "Rehearsal dinner: name; name; ..." line.
   function parseLines(text){
-    const out = []; let hh = 0; let rehearsal = null;
+    const out = []; let hh = 0; let rehearsal = null; const eventLists = [];
     text.replace(/\r/g, '').split('\n').forEach(line => {
       const t = line.trim();
-      let m = t.match(/^rehearsal[^:]*:\s*(.+)$/i);
-      if(m){ rehearsal = m[1].split(/\s*;\s*/).map(x => x.trim()).filter(Boolean); return; }
-      m = t.match(/^(bride|groom|other)\s*:\s*(.+)$/i);
-      if(!m) return;
+      let m = t.match(/^(bride|groom|other)\s*:\s*(.+)$/i);
+      if(!m){
+        // "Event name: First Last; First Last" invites those people to that extra event
+        const e = t.match(/^([A-Za-z][^:;]{1,60}):\s*(.+;.+)$/);
+        if(e){
+          const names = e[2].split(/\s*;\s*/).map(x => x.trim()).filter(Boolean);
+          eventLists.push({ label: e[1].trim(), names });
+          if(/rehearsal/i.test(e[1])) rehearsal = names;
+        }
+        return;
+      }
       const side = /bride/i.test(m[1]) ? 'Bride' : /groom/i.test(m[1]) ? 'Groom' : '';
       const id = 'r' + (++hh);
       m[2].split(/\s\+\s/).forEach(part => {
@@ -6879,6 +6900,7 @@ html.seal-on .seal-splash::after{
       });
     });
     out.rehearsal = rehearsal;
+    out.eventLists = eventLists;
     return out;
   }
   const tidyName = n => String(n || '').replace(/\s*\((pending|potential)[^)]*\)/ig, '').replace(/\s+/g, ' ').trim();
@@ -6920,11 +6942,13 @@ html.seal-on .seal-splash::after{
     const kind = document.querySelector('input[name=st-imp-kind]:checked').value;
     const el = $('st-imp-preview');
     if(!$('st-imp-text').value.trim()){ el.textContent = 'Nothing pasted yet.'; return rows; }
-    if(!rows.length){ el.textContent = 'I couldn\'t find a column headed “Name”. Copy the whole tab, including its header row.'; return rows; }
+    const evLists = rows.eventLists || [];
+    if(!rows.length && !evLists.length){ el.textContent = 'I couldn\'t find a column headed “Name”. Copy the whole tab, including its header row.'; return rows; }
     const households = new Set(rows.map(r => r.household)).size;
     const bride = rows.filter(r => r.side === 'Bride').length, groom = rows.filter(r => r.side === 'Groom').length;
     el.textContent = kind === 'guests'
-      ? `Found ${rows.length} guests in ${households} households${bride || groom ? ` (${bride} bride's side, ${groom} groom's side)` : ''}${rows.rehearsal ? `, and ${rows.rehearsal.length} people for the rehearsal dinner` : ''}.`
+      ? (rows.length ? `Found ${rows.length} guests in ${households} households${bride || groom ? ` (${bride} bride's side, ${groom} groom's side)` : ''}. ` : '')
+        + evLists.map(e => `${e.label}: ${e.names.length} invited.`).join(' ')
       : `Found ${rows.length} people for the rehearsal dinner.`;
     $('st-imp-parties-row').style.display = kind === 'guests' ? '' : 'none';
     return rows;
@@ -6939,13 +6963,15 @@ html.seal-on .seal-splash::after{
   $('st-import-open').addEventListener('click', openImport);
   $('st-import-close').addEventListener('click', () => $('st-import').classList.remove('visible'));
   $('st-imp-save').addEventListener('click', async () => {
-    const rows = importPreview(); if(!rows.length) return;
+    const rows = importPreview(); if(!rows.length && !(rows.eventLists || []).length) return;
     const kind = document.querySelector('input[name=st-imp-kind]:checked').value;
     const btn = $('st-imp-save'); btn.disabled = true; btn.textContent = 'Importing…';
     try {
       await ensureDb();
       let summary = '';
-      if(kind === 'guests'){
+      if(kind === 'guests' && !rows.length){
+        summary = '';
+      } else if(kind === 'guests'){
         const seen = new Set();
         const clean = rows.map(r => ({ ...r, name: tidyName(r.name) }))
                           .filter(r => { const k = keyOf(r.name); if(!k || seen.has(k)) return false; seen.add(k); return true; });
@@ -6975,7 +7001,17 @@ html.seal-on .seal-splash::after{
           await flush();
           summary += ` Rehearsal dinner list set to ${c.invited.length} people.`;
         }
-      } else {
+      }
+      if(kind === 'guests' && (rows.eventLists || []).length){
+        const done = await inviteToEvents(rows.eventLists);
+        summary += ' ' + done.join(' ');
+      }
+      if(kind === 'guests' && !rows.length && rows.rehearsal && rows.rehearsal.length){
+        const c = charts['rehearsal-dinner'];
+        c.invited = [...new Set(rows.rehearsal.map(tidyName))];
+        c.filter = 'invited'; dirty.add('rehearsal-dinner'); await flush();
+      }
+      if(kind !== 'guests'){
         const c = charts['rehearsal-dinner'];
         c.invited = [...new Set(rows.map(r => r.name))];
         // People on the rehearsal list who aren't in the main import still need a guest entry
@@ -7049,6 +7085,29 @@ html.seal-on .seal-splash::after{
     for(const d of drop) await fm.deleteDoc(fm.doc(db, 'parties', d.id));
     const res = await addHouseholdsToGuestList(rows);
     return { ...res, removed: drop.length, kept: keep.map(d => (d.data().names || []).join(' & ')) };
+  }
+  // Sets who's invited to each extra event named in the paste. Uses the event with the
+  // same name if there is one (luncheon matches lunch), otherwise adds the event. Only
+  // the people listed see that event's question on the RSVP form.
+  async function inviteToEvents(lists){
+    const norm = s => String(s || '').toLowerCase().replace(/luncheon/g, 'lunch').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const snap = await fm.getDocs(fm.collection(db, 'events'));
+    const existing = snap.docs.map(d => ({ id: d.id, name: d.data().name || '' }));
+    const out = [];
+    for(const l of lists){
+      const names = [...new Set(l.names.map(tidyName).filter(Boolean))];
+      const hit = existing.find(e => norm(e.name) === norm(l.label));
+      if(hit){
+        await fm.setDoc(fm.doc(db, 'events', hit.id), { guests: names }, { merge: true });
+        out.push(`${hit.name}: ${names.length} people invited.`);
+      } else {
+        const name = l.label.replace(/\b\w/g, c => c.toUpperCase());
+        const ref = await fm.addDoc(fm.collection(db, 'events'), { name, guests: names, categories: [] });
+        existing.push({ id: ref.id, name });
+        out.push(`Added ${name} with ${names.length} people invited.`);
+      }
+    }
+    return out;
   }
   async function reloadGuests(){
     const keep = charts;

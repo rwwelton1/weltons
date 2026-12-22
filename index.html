@@ -1635,7 +1635,7 @@ html.seal-on .seal-splash::after{
     <div class="sched reveal" id="schedList" data-sched="sched">
       <div class="sched-day" data-editable-key="sched-day-fri">Friday, April 2</div>
       <div class="sched-row">
-        <div class="sched-time" data-editable-key="sched-0-time">8:30<small>PM</small></div>
+        <div class="sched-time" data-editable-key="sched-0-time">7:30<small>PM</small></div>
         <div class="sched-body"><h3 data-editable-key="sched-0-title">Welcome Party</h3><p class="place" data-editable-key="sched-0-place">Reformation Brewery</p><p class="note" data-editable-key="sched-0-note">Join us for a relaxed evening before the big day. All ages welcome — children are invited to this one.</p></div>
       </div>
       <div class="sched-day" data-editable-key="sched-day-sat">Saturday, April 3</div>
@@ -1819,7 +1819,7 @@ html.seal-on .seal-splash::after{
       </div>
       <div class="faq">
         <button aria-expanded="false"><span data-editable-key="faq-4-q">Will there be a shuttle?</span><span class="ic" aria-hidden="true"></span></button>
-        <div class="faq-ans" role="region"><p data-editable-key="faq-4-a">Yes. On Friday evening a shuttle runs to and from Reformation Brewery, where the welcome party begins at 8:30 PM. On Saturday, shuttles run to and from Tate House throughout the day. Pickup locations and departure times will be shared closer to the date.</p></div>
+        <div class="faq-ans" role="region"><p data-editable-key="faq-4-a">Yes. On Friday evening a shuttle runs to and from Reformation Brewery, where the welcome party begins at 7:30 PM. On Saturday, shuttles run to and from Tate House throughout the day. Pickup locations and departure times will be shared closer to the date.</p></div>
       </div>
       <div class="faq">
         <button aria-expanded="false"><span data-editable-key="faq-5-q">Can I take photos during the ceremony?</span><span class="ic" aria-hidden="true"></span></button>
@@ -2021,10 +2021,10 @@ html.seal-on .seal-splash::after{
   // "Add to Calendar" sheet most reliably; otherwise one is generated here.
   const CAL = {
     title:    "Grayson & Ryan's Wedding",
-    start:    '20270403T200000Z',   // 4:00 PM EDT
+    start:    '20270403T210000Z',   // 5:00 PM EDT
     end:      '20270404T023000Z',   // 10:30 PM EDT
     location: 'Tate House, 2973 GA-53, Tate, GA 30177',
-    details:  'Ceremony at 4:00 PM in the Tate House Gardens. Please be seated by 3:45 PM.'
+    details:  'Ceremony at 5:00 PM at Tate House, with cocktails, dinner and dancing to follow.'
   };
   function icsText(){
     const e = v => v.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\n/g,'\\n');
@@ -2193,7 +2193,7 @@ html.seal-on .seal-splash::after{
   document.addEventListener('sitecontent:loaded', () => tick());
 
   // ---- Countdown ----
-  const target = new Date('2027-04-03T16:00:00-04:00');
+  const target = new Date('2027-04-03T17:00:00-04:00');
   const cEl = document.getElementById('count');
   function tick(){
     if(updateDayOf()) return;
@@ -3428,7 +3428,7 @@ html.seal-on .seal-splash::after{
             </div>
           </div>
           <div class="sched-row">
-            <div class="sched-time" data-editable-key="wp-1-time">5:30<small>PM</small></div>
+            <div class="sched-time" data-editable-key="wp-1-time">5:00<small>PM</small></div>
             <div class="sched-body">
               <h3 data-editable-key="wp-1-title">Rehearsal Dinner</h3>
               <p class="place" data-editable-key="wp-1-place">To be confirmed</p>

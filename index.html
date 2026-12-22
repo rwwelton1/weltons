@@ -5942,6 +5942,1193 @@ html.seal-on .seal-splash::after{
 </script>
 
 <!-- ============================================================
+     ADMIN PAGE + SEATING CHARTS (admin only)
+     One page for the wedding's back-end tools, opened from the
+     admin Controls panel or with ?admin#admin-<section>. Its side
+     menu holds the RSVP dashboard's panes, the seating charts for
+     the Tate House reception and the rehearsal dinner, and links
+     to the other admin tools. Other features can add a section with
+     window.weltonAdmin.addSection({...}) (see the script below).
+     Guest data never lives in this file: it comes from the site's
+     guest list (parties / rsvps) and from a guest-list sheet that
+     the admin pastes in, both kept in Firestore (seating/*).
+     ============================================================ -->
+<style>
+  /* Admin page shell */
+  #adm-hub{position:fixed;inset:0;z-index:9800;display:none;flex-direction:column;background:var(--ivory);color:var(--ink);font-family:var(--sans)}
+  #adm-hub.visible{display:flex}
+  body.adm-open{overflow:hidden}
+  .adm-top{display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--ivory);padding:12px 18px;flex-shrink:0}
+  .adm-title{font-family:var(--serif);font-style:italic;font-size:1.2rem;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .adm-title small{font-family:var(--sans);font-style:normal;font-size:.72rem;color:rgba(247,242,234,.6);margin-left:8px}
+  .adm-top button{background:rgba(247,242,234,.08);border:1px solid rgba(247,242,234,.25);color:var(--ivory);border-radius:6px;padding:8px 12px;font-family:var(--sans);font-size:.76rem;cursor:pointer;white-space:nowrap}
+  .adm-top button:hover{background:rgba(247,242,234,.18)}
+  .adm-menu{display:none}
+  .adm-wrap{flex:1;display:flex;min-height:0}
+  .adm-nav{width:230px;flex-shrink:0;overflow-y:auto;border-right:1px solid var(--line);background:var(--shell);padding:14px 10px 40px}
+  .adm-nav-group{font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--sage-deep);margin:16px 8px 6px}
+  .adm-nav-group:first-child{margin-top:2px}
+  .adm-nav button{display:block;width:100%;text-align:left;background:none;border:none;border-radius:6px;padding:9px 10px;font-family:var(--sans);font-size:.88rem;color:var(--ink);cursor:pointer}
+  .adm-nav button:hover{background:rgba(40,35,31,.06)}
+  .adm-nav button.active{background:var(--rose-ink);color:#fff}
+  .adm-nav button .adm-ext{float:right;opacity:.5;font-size:.75rem}
+  .adm-main{flex:1;min-width:0;overflow-y:auto;padding:22px 26px 120px}
+  .adm-sec{display:none;max-width:1180px}
+  .adm-sec.active{display:block}
+  .adm-sec-head{margin-bottom:16px}
+  .adm-sec-head h2{font-family:var(--serif);font-style:italic;font-weight:normal;font-size:1.6rem;color:var(--rose-ink);margin:0}
+  .adm-sec-head p{font-size:.84rem;color:var(--ink-soft);margin:4px 0 0}
+  #adm-hub .am2-pane{display:block}
+  .adm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .adm-card{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--shell);border:1px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;font-family:var(--sans);color:var(--ink)}
+  .adm-card:hover{border-color:var(--rose-ink)}
+  .adm-card b{font-family:var(--serif);font-style:italic;font-weight:normal;font-size:1.1rem;color:var(--rose-ink)}
+  .adm-card span{font-size:.8rem;color:var(--ink-soft);line-height:1.45}
+  .adm-card small{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep)}
+  @media(max-width:820px){
+    .adm-menu{display:inline-block}
+    .adm-wrap{position:relative}
+    .adm-nav{position:absolute;inset:0 auto 0 0;z-index:2;width:260px;box-shadow:8px 0 24px rgba(0,0,0,.18);display:none}
+    #adm-hub.nav-open .adm-nav{display:block}
+    .adm-main{padding:16px 14px 120px}
+    .adm-top .adm-back-long{display:none}
+  }
+  @media(min-width:821px){.adm-top .adm-back-short{display:none}}
+  .st-topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:14px}
+  .st-stats{font-size:.78rem;color:var(--ink-soft);flex:1;min-width:200px}
+  .st-stats b{color:var(--ink);font-weight:500}
+  .st-status{font-size:.74rem;color:var(--sage-deep);min-height:1em}
+  .st-status.is-error{color:var(--rose-ink)}
+  .st-btn{background:var(--shell);border:1px solid var(--line);color:var(--ink);border-radius:5px;padding:7px 12px;font-family:var(--sans);font-size:.72rem;letter-spacing:.04em;cursor:pointer}
+  .st-btn:hover{border-color:var(--rose-ink);color:var(--rose-ink)}
+  .st-btn.primary{background:var(--rose-ink);border-color:var(--rose-ink);color:#fff}
+  .st-btn.danger:hover{background:var(--rose-ink);color:#fff}
+  .st-notice{background:rgba(168,84,84,.08);border:1px solid rgba(168,84,84,.3);color:var(--ink);border-radius:8px;padding:10px 14px;font-size:.8rem;line-height:1.5;margin-bottom:14px}
+  .st-notice:empty{display:none}
+
+  .st-layout{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+  @media(max-width:820px){.st-layout{grid-template-columns:1fr}}
+
+  /* Guest pool */
+  .st-pool{position:sticky;top:0;background:var(--shell);border-radius:10px;padding:12px;border:2px solid transparent;transition:border-color .15s}
+  .st-pool.drag-over{border-color:var(--rose-ink)}
+  .st-pool input[type=search],.st-pool select{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:.86rem;color:var(--ink);background:var(--ivory);margin-bottom:8px}
+  .st-pool-head{display:flex;justify-content:space-between;align-items:baseline;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep);margin:4px 0 8px}
+  .st-pool-list{max-height:62vh;overflow-y:auto;padding-right:2px}
+  @media(max-width:820px){.st-pool{position:static}.st-pool-list{max-height:38vh}}
+  .st-group{margin-bottom:10px}
+  .st-group-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--serif);font-style:italic;font-size:.84rem;color:var(--rose-ink);padding:3px 6px;border-radius:5px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .st-group-head small{font-family:var(--sans);font-style:normal;font-size:.62rem;color:var(--ink-soft);letter-spacing:.06em}
+  .st-group-head.st-sel{background:var(--rose-ink);color:#fff}
+  .st-group-head.st-sel small{color:rgba(255,255,255,.8)}
+  .st-chip{display:flex;align-items:center;gap:6px;background:var(--ivory);border:1px solid var(--line);border-radius:18px;padding:6px 10px;margin:0 0 5px;font-size:.82rem;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .st-chip.st-sel{background:var(--rose-ink);border-color:var(--rose-ink);color:#fff}
+  .st-chip .st-where{margin-left:auto;font-size:.66rem;color:var(--ink-soft);white-space:nowrap}
+  .st-chip.st-sel .st-where{color:rgba(255,255,255,.8)}
+  .st-tag{font-size:.56rem;letter-spacing:.08em;text-transform:uppercase;border-radius:3px;padding:1px 4px;background:var(--line);color:var(--ink-soft);white-space:nowrap}
+  .st-tag.bride{background:rgba(156,111,96,.18);color:var(--rose-ink)}
+  .st-tag.groom{background:rgba(86,98,74,.18);color:var(--sage-deep)}
+  .st-tag.warn{background:var(--rose-ink);color:#fff}
+  .st-empty{font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:.86rem;padding:16px 4px;text-align:center}
+  .st-pool-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+
+  /* Add tables */
+  .st-add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;background:var(--shell);border-radius:10px;padding:12px;margin-bottom:14px}
+  .st-add label{display:flex;flex-direction:column;gap:4px;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep)}
+  .st-add input,.st-add select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:.86rem;color:var(--ink);background:var(--ivory);width:auto}
+  .st-add input[type=number]{width:72px}
+  .st-add input[type=text]{width:130px}
+
+  /* Tables */
+  .st-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .st-table{background:var(--ivory);border:1px solid var(--line);border-radius:10px;padding:10px 10px 8px;transition:border-color .15s,box-shadow .15s}
+  .st-table.drag-over{border-color:var(--rose-ink);box-shadow:0 0 0 2px rgba(156,111,96,.25)}
+  .st-table.st-target{border-color:var(--rose-ink)}
+  .st-table-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .st-tname{flex:1;min-width:0;border:1px solid transparent;background:none;border-radius:4px;padding:3px 5px;font-family:var(--serif);font-style:italic;font-size:1rem;color:var(--rose-ink)}
+  .st-tname:hover,.st-tname:focus{border-color:var(--line);background:var(--shell);outline:none}
+  .st-count{font-size:.68rem;color:var(--ink-soft);white-space:nowrap}
+  .st-count.full{color:var(--sage-deep);font-weight:500}
+  .st-seat-here{display:none;width:100%;margin:2px 0 6px}
+  .st-has-sel .st-seat-here{display:block}
+
+  .st-viz{position:relative;margin:4px auto 8px}
+  .st-viz .st-top{position:absolute;background:var(--shell);border:1px solid var(--line)}
+  .st-viz.round .st-top{border-radius:50%}
+  .st-viz .st-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:1px solid var(--line);background:var(--ivory)}
+  .st-viz .st-dot.on{background:var(--sage);border-color:var(--sage)}
+  .st-viz .st-dot.hit{background:var(--rose-ink);border-color:var(--rose-ink)}
+
+  .st-seats{list-style:none;margin:0;padding:0}
+  .st-seat{display:flex;align-items:center;gap:6px;min-height:32px;padding:2px 4px;border-radius:6px;border:1px dashed transparent;font-size:.82rem;cursor:pointer}
+  .st-seat:hover{background:var(--shell)}
+  .st-seat.drag-over{border-color:var(--rose-ink);background:rgba(156,111,96,.08)}
+  .st-seat.st-hit{background:rgba(212,175,55,.18)}
+  .st-seat .st-num{width:18px;text-align:right;font-size:.66rem;color:var(--ink-soft);flex-shrink:0}
+  .st-seat .st-open{color:var(--ink-soft);font-style:italic;font-family:var(--serif);font-size:.8rem;opacity:.7}
+  .st-seat .st-g{display:flex;align-items:center;gap:5px;min-width:0;flex:1;padding:4px 8px;border-radius:14px;background:var(--shell);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .st-seat .st-g .st-gname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st-seat .st-g.st-sel{background:var(--rose-ink);color:#fff}
+  .st-seat .st-x{background:none;border:none;color:var(--ink-soft);cursor:pointer;font-size:.9rem;line-height:1;padding:3px 4px}
+  .st-seat .st-x:hover{color:var(--rose-ink)}
+  .st-table-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:.68rem;color:var(--ink-soft)}
+  .st-table-foot input{width:52px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;font-family:var(--sans);font-size:.78rem;background:var(--shell);color:var(--ink)}
+  .st-table-foot select{padding:4px 6px;border:1px solid var(--line);border-radius:4px;font-family:var(--sans);font-size:.72rem;background:var(--shell);color:var(--ink)}
+  .st-table-foot .st-btn{padding:4px 8px;font-size:.64rem}
+  .st-table-foot .st-spacer{flex:1}
+
+  .st-ghost{position:fixed;z-index:10002;pointer-events:none;background:var(--rose-ink);color:#fff;border-radius:18px;padding:8px 14px;font-family:var(--sans);font-size:.84rem;box-shadow:0 8px 20px rgba(0,0,0,.28);transform:translate(-50%,-130%);white-space:nowrap}
+  .st-selbar{position:fixed;left:16px;right:16px;bottom:max(16px, env(safe-area-inset-bottom));z-index:10001;display:none;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--rose-ink);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.4);font-family:var(--sans);font-size:.8rem;max-width:720px;margin:0 auto}
+  .st-selbar.visible{display:flex}
+  .st-selbar button{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:5px;padding:7px 12px;font-family:var(--sans);font-size:.7rem;cursor:pointer}
+
+  /* Import dialog */
+  #st-import .am2-box{max-width:620px}
+  #st-import textarea{width:100%;min-height:180px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-family:ui-monospace,Menlo,monospace;font-size:.74rem;color:var(--ink);background:var(--ivory)}
+  #st-import .st-radio{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:.84rem}
+  #st-import .st-preview{font-size:.78rem;color:var(--ink-soft);margin:8px 0 12px;line-height:1.5}
+  #st-import p{font-size:.82rem;line-height:1.55;margin-bottom:10px}
+</style>
+
+<div id="adm-hub" role="dialog" aria-modal="true" aria-label="Wedding admin">
+  <header class="adm-top">
+    <button type="button" class="adm-menu" id="adm-menu" aria-expanded="false" aria-controls="adm-nav">Menu</button>
+    <div class="adm-title">Wedding admin<small id="adm-crumb"></small></div>
+    <button type="button" id="adm-back"><span class="adm-back-long">Back to the site</span><span class="adm-back-short">Site</span></button>
+  </header>
+  <div class="adm-wrap">
+    <nav class="adm-nav" id="adm-nav" aria-label="Admin sections"></nav>
+    <main class="adm-main" id="adm-main">
+      <section class="adm-sec" id="adm-sec-overview">
+        <div class="adm-sec-head"><h2>Everything in one place</h2><p>Pick what you want to work on. The menu on the left takes you between them.</p></div>
+        <div class="adm-cards" id="adm-cards"></div>
+      </section>
+      <section class="adm-sec" id="adm-sec-seating">
+        <div class="adm-sec-head"><h2 id="st-title">Seating</h2><p>Drag guests into seats, or tap a guest and then a seat. Dropping someone on a taken seat swaps the two people.</p></div>
+        <div id="st-body">
+      <div class="st-notice" id="st-notice"></div>
+      <div class="st-topbar">
+        <div class="st-stats" id="st-stats">Loading…</div>
+        <span class="st-status" id="st-status" aria-live="polite"></span>
+        <button class="st-btn" id="st-import-open">Import guest list</button>
+        <button class="st-btn" id="st-export">Export CSV</button>
+        <button class="st-btn" id="st-print">Print</button>
+      </div>
+      <div class="st-layout">
+        <aside class="st-pool" id="st-pool" aria-label="Guests to seat">
+          <input type="search" id="st-search" placeholder="Search guests, groups, tables…" autocomplete="off">
+          <select id="st-filter" aria-label="Which guests to show"></select>
+          <div class="st-pool-head"><span id="st-pool-title">Not seated yet</span><span id="st-pool-count"></span></div>
+          <div class="st-pool-list" id="st-pool-list"></div>
+          <div class="st-pool-actions">
+            <button class="st-btn" id="st-autofill" title="Seats each group that isn't seated yet together, filling tables in order">Seat groups in order</button>
+          </div>
+        </aside>
+        <section>
+          <div class="st-add">
+            <label>Add<input type="number" id="st-add-n" min="1" max="60" value="1"></label>
+            <label>Tables of<input type="number" id="st-add-seats" min="1" max="40" value="8"></label>
+            <label>Shape<select id="st-add-shape"><option value="round">Round</option><option value="long">Long</option></select></label>
+            <label>Name<input type="text" id="st-add-name" placeholder="Table"></label>
+            <button class="st-btn primary" id="st-add-btn">Add tables</button>
+          </div>
+          <div class="st-tables" id="st-tables"></div>
+        </section>
+      </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="st-import" class="admin-modal-2" role="dialog" aria-modal="true" aria-label="Import guest list">
+  <div class="am2-box">
+    <div class="am2-head">
+      <h3>Import guest list</h3>
+      <button class="am2-close" id="st-import-close" aria-label="Close import">✕</button>
+    </div>
+    <div class="am2-body">
+      <p>Open your guest list spreadsheet, click a tab, select everything (Ctrl+A or ⌘A), copy it, and paste it below. Names, sides, categories and households are read from the columns headed <em>Name</em>, <em>Party</em>, <em>Category</em> and <em>Addresses</em>. Addresses are only used to tell households apart and are never saved.</p>
+      <div class="st-radio">
+        <label><input type="radio" name="st-imp-kind" value="guests" checked> This is the whole guest list (replaces any earlier import)</label>
+        <label><input type="radio" name="st-imp-kind" value="rehearsal"> This is the rehearsal dinner list</label>
+      </div>
+      <textarea id="st-imp-text" placeholder="Paste the copied tab here"></textarea>
+      <div class="st-preview" id="st-imp-preview">Nothing pasted yet.</div>
+      <button class="btn" id="st-imp-save" style="font-size:.68rem;padding:11px 20px">Import</button>
+    </div>
+  </div>
+</div>
+
+<div class="st-selbar" id="st-selbar" role="status">
+  <span id="st-selbar-text"></span>
+  <span>
+    <button type="button" id="st-selbar-unseat">Move to not seated</button>
+    <button type="button" id="st-selbar-cancel">Done</button>
+  </span>
+</div>
+
+<script type="module">
+(function(){
+  const FB = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  const CHARTS = [
+    { id:'tate-house',       label:'Tate House reception', defaultFilter:'all' },
+    { id:'rehearsal-dinner', label:'Rehearsal dinner',     defaultFilter:'invited' },
+  ];
+  // Party categories the site's guest list already uses (Guest List tab of the dashboard)
+  const FAMILY_CATS = ['Wedding Party','Bridal Party',"Groom's Party","Bride's Family","Groom's Family"];
+  const MAX_SEATS = 40;
+
+  let fm = null, db = null;
+  let loaded = false, rulesBlocked = false;
+  let guests = [];            // merged guest objects (see buildGuests)
+  let guestByKey = new Map();
+  let events = [];
+  let guestbook = [];         // imported sheet rows {name, side, category, household}
+  let charts = {};            // chartId -> { tables:[{id,name,seats,shape,guests:[]}], filter, invited:[] }
+  let chartId = CHARTS[0].id;
+  let selected = null;        // { key } | { group }
+  let query = '';
+  const dirty = new Set();
+  let saveTimer = null, saving = false;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const keyOf = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const clampSeats = n => Math.max(1, Math.min(MAX_SEATS, parseInt(n, 10) || 1));
+  const chart = () => charts[chartId];
+
+  // ---------------------------------------------------------------- names
+  const SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
+  function cleanName(n){ return String(n || '').replace(/\([^)]*\)/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim(); }
+  function lastNameOf(n){
+    const parts = cleanName(n).split(' ').filter(p => /[a-z]/i.test(p) && !SUFFIX.test(p) && !/^\+/.test(p));
+    return parts[parts.length - 1] || cleanName(n);
+  }
+  function groupLabel(names){
+    const ln = [...new Set(names.map(lastNameOf))];
+    if(names.length === 1) return names[0];
+    return ln.length === 1 ? `${ln[0]} family` : ln.join(' & ');
+  }
+
+  // ---------------------------------------------------------------- firebase
+  async function ensureDb(){
+    if(db) return;
+    const appMod = await import(FB + 'firebase-app.js');
+    fm = await import(FB + 'firebase-firestore.js');
+    // Reuse the admin's signed-in Firebase app so Firestore sees the admin's login.
+    const app = appMod.getApp('admin-app-v3');
+    db = fm.getFirestore(app);
+  }
+  const isDenied = e => /permission|insufficient/i.test(String(e && (e.code || e.message)));
+
+  async function loadAll(){
+    await ensureDb();
+    const [ps, rs, es] = await Promise.all([
+      fm.getDocs(fm.collection(db, 'parties')),
+      fm.getDocs(fm.collection(db, 'rsvps')).catch(() => null),
+      fm.getDocs(fm.collection(db, 'events')).catch(() => null),
+    ]);
+    const parties = ps.docs.map(d => ({ id: d.id, ...d.data() }));
+    const rsvps = rs ? rs.docs.map(d => d.data()) : [];
+    events = es ? es.docs.map(d => ({ id: d.id, ...d.data() })) : [];
+
+    rulesBlocked = false;
+    let gb = null; const chartDocs = {};
+    try {
+      const snaps = await Promise.all([
+        fm.getDoc(fm.doc(db, 'seating', 'guestbook')),
+        ...CHARTS.map(c => fm.getDoc(fm.doc(db, 'seating', c.id)))
+      ]);
+      gb = snaps[0].exists() ? snaps[0].data() : null;
+      CHARTS.forEach((c, i) => { chartDocs[c.id] = snaps[i + 1].exists() ? snaps[i + 1].data() : null; });
+    } catch(e){
+      if(isDenied(e)) rulesBlocked = true; else throw e;
+    }
+    guestbook = Array.isArray(gb && gb.guests) ? gb.guests : [];
+    CHARTS.forEach(c => { if(!charts[c.id] || !rulesBlocked) charts[c.id] = normChart(chartDocs[c.id], c); });
+    buildGuests(parties, rsvps);
+    loaded = true;
+  }
+
+  function normChart(data, def){
+    const src = data && Array.isArray(data.tables) ? data.tables : [];
+    const tables = src.map(t => {
+      const seats = clampSeats(t.seats);
+      const g = Array.isArray(t.guests) ? t.guests : [];
+      return { id: String(t.id || uid()), name: String(t.name || 'Table'), shape: t.shape === 'long' ? 'long' : 'round',
+               seats, guests: Array.from({ length: seats }, (_, i) => g[i] ? String(g[i]) : '') };
+    });
+    return { tables, filter: (data && data.filter) || def.defaultFilter,
+             invited: Array.isArray(data && data.invited) ? data.invited.map(String) : [] };
+  }
+
+  // One guest per name. Groups come from the site's guest list when someone is in a
+  // party of two or more there; otherwise from the household in the imported sheet.
+  function buildGuests(parties, rsvps){
+    const map = new Map();
+    const add = (name, info) => {
+      const k = keyOf(name); if(!k) return;
+      const g = map.get(k) || { name: String(name).trim(), key: k, side:'', category:'', siteCat:'', group:'', groupLabel:'', rsvp:'', events:{}, onSite:false, inSheet:false };
+      Object.keys(info).forEach(f => { if(info[f] !== undefined && info[f] !== '' && !(f === 'group' && g.group && !info.strongGroup)) g[f] = info[f]; });
+      delete g.strongGroup;
+      map.set(k, g);
+    };
+    // Sheet households first (weaker grouping)
+    const hh = {};
+    guestbook.forEach(r => { (hh[r.household] = hh[r.household] || []).push(r.name); });
+    guestbook.forEach(r => add(r.name, { side: r.side || '', category: r.category || '', group: 'h:' + r.household,
+      groupLabel: groupLabel(hh[r.household] || [r.name]), inSheet: true }));
+    // Site parties (stronger grouping when 2+ names)
+    parties.forEach(p => {
+      const names = Array.isArray(p.names) ? p.names : [];
+      const multi = names.length > 1;
+      names.forEach(n => add(n, { siteCat: p.category || '', onSite: true,
+        group: multi ? 'p:' + p.id : undefined, strongGroup: multi,
+        groupLabel: multi ? (p.label || groupLabel(names)) : undefined }));
+    });
+    // RSVP answers
+    rsvps.forEach(r => (r.responses || []).forEach(x => {
+      if(!x || !x.name) return;
+      add(x.name, { rsvp: x.attending || '', events: x.events || {}, onSite: true });
+    }));
+    guests = [...map.values()];
+    guests.forEach(g => { if(!g.group){ g.group = 'g:' + g.key; g.groupLabel = g.name; } });
+    guestByKey = map;
+  }
+
+  // ---------------------------------------------------------------- filters
+  function filterOptions(){
+    const c = chart();
+    const opts = [['all', 'Everyone on the guest list'], ['attending', 'Said yes to the wedding']];
+    if(c.invited.length || chartId === 'rehearsal-dinner') opts.push(['invited', `Rehearsal dinner list (${c.invited.length})`]);
+    opts.push(['party-family', 'Wedding party & families (site tags)']);
+    if(guests.some(g => g.side)) { opts.push(['side:Bride', "Bride's side"], ['side:Groom', "Groom's side"]); }
+    const cats = [...new Set(guests.map(g => g.category).filter(Boolean))].sort();
+    cats.forEach(cat => opts.push(['cat:' + cat, 'Category: ' + cat]));
+    FAMILY_CATS.forEach(cat => { if(guests.some(g => g.siteCat === cat)) opts.push(['site:' + cat, 'Site tag: ' + cat]); });
+    events.forEach(ev => opts.push(['event:' + ev.id, `Said yes to ${ev.name || 'event'}`]));
+    return opts;
+  }
+  function passesFilter(g, f){
+    const c = chart();
+    if(!f || f === 'all') return true;
+    if(f === 'attending') return g.rsvp === 'yes';
+    if(f === 'invited'){ const s = new Set(c.invited.map(keyOf)); return s.has(g.key); }
+    if(f === 'party-family') return FAMILY_CATS.includes(g.siteCat);
+    if(f.startsWith('side:')) return g.side === f.slice(5);
+    if(f.startsWith('cat:')) return g.category === f.slice(4);
+    if(f.startsWith('site:')) return g.siteCat === f.slice(5);
+    if(f.startsWith('event:')) return (g.events || {})[f.slice(6)] === 'yes';
+    return true;
+  }
+
+  // ---------------------------------------------------------------- seating ops
+  function locate(key){
+    for(const t of chart().tables){
+      const i = t.guests.findIndex(n => n && keyOf(n) === key);
+      if(i >= 0) return { t, i };
+    }
+    return null;
+  }
+  const tableById = id => chart().tables.find(t => t.id === id);
+  const nameFor = key => (guestByKey.get(key) || {}).name || key;
+
+  // Put a guest in a seat. An occupied seat swaps: the person sitting there moves to
+  // the guest's old seat, or back to "not seated" if the guest wasn't seated.
+  function placeAt(key, tableId, seat){
+    const t = tableById(tableId); if(!t) return;
+    const src = locate(key);
+    if(src && src.t === t && src.i === seat) return;
+    const occupant = t.guests[seat];
+    const name = src ? src.t.guests[src.i] : nameFor(key);
+    t.guests[seat] = name;
+    if(src) src.t.guests[src.i] = occupant || '';
+    changed(occupant && !src ? `${occupant} moved to not seated` : (occupant ? `Swapped ${name} and ${occupant}` : ''));
+  }
+  function placeInTable(key, tableId){
+    const t = tableById(tableId); if(!t) return false;
+    const src = locate(key);
+    if(src && src.t === t) return true;
+    const i = t.guests.findIndex(n => !n);
+    if(i < 0){ flash(`${t.name} is full. Drop on a seat to swap instead.`, true); return false; }
+    placeAt(key, tableId, i);
+    return true;
+  }
+  function unseat(key){
+    const src = locate(key); if(!src) return;
+    src.t.guests[src.i] = '';
+    changed();
+  }
+  function groupMembers(group){ return guests.filter(g => g.group === group); }
+  // Seats the unseated members of a group (who pass the current filter) at one table,
+  // starting at the given seat when there is one.
+  function seatGroup(group, tableId, startSeat){
+    const t = tableById(tableId); if(!t) return;
+    const members = groupMembers(group).filter(g => !locate(g.key) && passesFilter(g, chart().filter));
+    if(!members.length){ flash('Everyone in that group is already seated.'); return; }
+    const order = [];
+    for(let k = 0; k < t.seats; k++){ const i = ((startSeat || 0) + k) % t.seats; if(!t.guests[i]) order.push(i); }
+    const fit = members.slice(0, order.length);
+    fit.forEach((g, j) => { t.guests[order[j]] = g.name; });
+    const left = members.length - fit.length;
+    changed(left ? `${t.name} only had room for ${fit.length}. ${left} still need a seat.` : '');
+  }
+  function autofill(){
+    const c = chart();
+    if(!c.tables.length){ flash('Add some tables first.', true); return; }
+    const pool = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key));
+    const groups = []; const seen = new Set();
+    pool.forEach(g => { if(!seen.has(g.group)){ seen.add(g.group); groups.push(pool.filter(x => x.group === g.group)); } });
+    groups.sort((a, b) => b.length - a.length);
+    let placed = 0, skipped = 0;
+    groups.forEach(members => {
+      const t = c.tables.find(t => t.guests.filter(n => !n).length >= members.length);
+      if(!t){ skipped += members.length; return; }
+      members.forEach(g => { t.guests[t.guests.findIndex(n => !n)] = g.name; placed++; });
+    });
+    changed(`Seated ${placed}${skipped ? `. ${skipped} didn't fit with their group, so they're still waiting.` : '.'}`);
+  }
+  function nextTableNumber(prefix){
+    let n = 1; const names = new Set(chart().tables.map(t => t.name.toLowerCase()));
+    while(names.has(`${prefix} ${n}`.toLowerCase())) n++;
+    return n;
+  }
+  function addTables(count, seats, shape, prefix){
+    prefix = (prefix || 'Table').trim() || 'Table';
+    for(let k = 0; k < count; k++){
+      const n = nextTableNumber(prefix);
+      const s = clampSeats(seats);
+      chart().tables.push({ id: uid(), name: count === 1 && prefix !== 'Table' && !chart().tables.some(t => t.name === prefix) ? prefix : `${prefix} ${n}`,
+                            seats: s, shape, guests: Array(s).fill('') });
+    }
+    changed();
+  }
+  function setSeats(t, n){
+    n = clampSeats(n);
+    if(n === t.seats) return;
+    if(n < t.seats){
+      const people = t.guests.filter(Boolean);
+      if(people.length > n){
+        const extra = people.slice(n);
+        if(!confirm(`${t.name} has ${people.length} people. Shrinking to ${n} seats moves ${extra.join(', ')} to not seated. Go ahead?`)){ render(); return; }
+        t.guests = people.slice(0, n);
+      } else {
+        // keep everyone where they are and drop open seats from the end
+        const g = t.guests.slice();
+        for(let i = g.length - 1; i >= 0 && g.length > n; i--) if(!g[i]) g.splice(i, 1);
+        t.guests = g;
+      }
+    } else {
+      while(t.guests.length < n) t.guests.push('');
+    }
+    t.seats = n;
+    changed();
+  }
+
+  // ---------------------------------------------------------------- saving
+  function changed(msg){
+    dirty.add(chartId);
+    queueSave();
+    render();
+    if(msg) flash(msg);
+  }
+  function queueSave(){
+    setStatus(rulesBlocked ? 'Not saved' : 'Saving…', rulesBlocked);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 700);
+  }
+  async function flush(){
+    clearTimeout(saveTimer);
+    if(saving || !dirty.size) return;
+    if(rulesBlocked){ setStatus('Not saved', true); return; }
+    saving = true;
+    const ids = [...dirty]; dirty.clear();
+    try {
+      await ensureDb();
+      for(const id of ids){
+        const c = charts[id]; const def = CHARTS.find(x => x.id === id);
+        await fm.setDoc(fm.doc(db, 'seating', id), {
+          label: def.label, filter: c.filter, invited: c.invited,
+          tables: c.tables.map(t => ({ id: t.id, name: t.name, seats: t.seats, shape: t.shape, guests: t.guests.slice(0, t.seats) })),
+          updatedAt: new Date().toISOString()
+        });
+      }
+      setStatus('Saved ✓');
+      setTimeout(() => { if($('st-status').textContent === 'Saved ✓') setStatus(''); }, 2500);
+    } catch(e){
+      ids.forEach(id => dirty.add(id));
+      if(isDenied(e)){ rulesBlocked = true; showNotice(); }
+      setStatus(isDenied(e) ? 'Not saved' : 'Not saved. Tap any seat to retry.', true);
+    }
+    saving = false;
+    if(dirty.size && !rulesBlocked) queueSave();
+  }
+  function setStatus(msg, isErr){ const el = $('st-status'); el.textContent = msg; el.classList.toggle('is-error', !!isErr); }
+  let flashTimer = null;
+  function flash(msg, isErr){
+    if(!msg) return;
+    setStatus(msg, isErr);
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { if($('st-status').textContent === msg) setStatus(dirty.size ? (rulesBlocked ? 'Not saved' : 'Saving…') : '', rulesBlocked && dirty.size); }, 4000);
+  }
+  function showNotice(){
+    $('st-notice').innerHTML = rulesBlocked
+      ? 'The database doesn\'t allow seating charts to be saved yet. You can try things out here, but nothing will be kept until the <code>seating</code> rule from the pull request is added in Firebase.'
+      : '';
+  }
+
+  // ---------------------------------------------------------------- smart search
+  function lev(a, b){
+    if(Math.abs(a.length - b.length) > 1) return 2;
+    const m = a.length, n = b.length; let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for(let i = 1; i <= m; i++){
+      const cur = [i];
+      for(let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function whereText(key){
+    const s = locate(key);
+    return s ? `${s.t.name}, seat ${s.i + 1}` : 'not seated';
+  }
+  function rsvpText(g){ return g.rsvp === 'yes' ? 'coming yes' : g.rsvp === 'no' ? 'declined no' : 'no reply'; }
+  // Scores a guest against the search words: whole or partial names, initials
+  // ("jw" finds Jane Welton), small typos, side, category, group and table.
+  function score(g, q){
+    const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if(!toks.length) return 0;
+    const clean = cleanName(g.name).toLowerCase();
+    const parts = clean.split(/[\s-]+/).filter(Boolean);
+    const initials = parts.map(p => p[0]).join('');
+    const hay = [g.groupLabel, g.category, g.siteCat, g.side, g.side ? g.side + "'s side" : '', whereText(g.key), rsvpText(g)].join(' ').toLowerCase();
+    let total = 0;
+    for(const t of toks){
+      let s = 0;
+      if(parts.includes(t)) s = 100;
+      else if(parts.some(p => p.startsWith(t))) s = 80;
+      else if(clean.includes(t)) s = 60;
+      else if(toks.length === 1 && t.length >= 2 && initials.startsWith(t)) s = 55;
+      else if(hay.includes(t)) s = 40;
+      else if(t.length >= 4 && parts.some(p => lev(p, t) <= 1 || lev(p.slice(0, t.length), t) <= 1)) s = 30;
+      if(!s) return 0;
+      total += s;
+    }
+    return total;
+  }
+
+  // ---------------------------------------------------------------- rendering
+  function sideTag(g){
+    if(!g || !g.side) return '';
+    return `<span class="st-tag ${g.side === 'Bride' ? 'bride' : 'groom'}">${g.side === 'Bride' ? 'B' : 'G'}</span>`;
+  }
+  function warnTag(name){
+    const g = guestByKey.get(keyOf(name));
+    if(!g) return '<span class="st-tag warn" title="Not on the guest list any more">?</span>';
+    if(g.rsvp === 'no') return '<span class="st-tag warn" title="Said no on their RSVP">No</span>';
+    return '';
+  }
+  function isSel(key){ return selected && selected.key === key; }
+
+  function renderFilter(){
+    const sel = $('st-filter'); const c = chart();
+    const opts = filterOptions();
+    if(!opts.some(o => o[0] === c.filter)) c.filter = 'all';
+    sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === c.filter ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  }
+  function renderPool(){
+    const c = chart(); const list = $('st-pool-list');
+    if(query.trim()){
+      // Search covers everyone on the guest list, seated or not, so you can find and swap anyone
+      const hits = guests.map(g => [g, score(g, query)]).filter(x => x[1] > 0)
+        .sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).slice(0, 80);
+      $('st-pool-title').textContent = 'Search results';
+      $('st-pool-count').textContent = hits.length;
+      list.innerHTML = hits.length ? hits.map(([g]) => `
+        <div class="st-chip ${isSel(g.key) ? 'st-sel' : ''}" data-drag-key="${esc(g.key)}" tabindex="0">
+          ${sideTag(g)}<span>${esc(g.name)}</span><span class="st-where">${esc(whereText(g.key))}</span>
+        </div>`).join('') : '<div class="st-empty">No one matches that.</div>';
+      return;
+    }
+    const pool = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key));
+    $('st-pool-title').textContent = 'Not seated yet';
+    $('st-pool-count').textContent = pool.length;
+    if(!guests.length){
+      list.innerHTML = '<div class="st-empty">No guests yet. Use “Import guest list” to bring in your spreadsheet.</div>';
+      return;
+    }
+    if(!pool.length){ list.innerHTML = '<div class="st-empty">Everyone here has a seat.</div>'; return; }
+    const groups = new Map();
+    pool.forEach(g => { if(!groups.has(g.group)) groups.set(g.group, []); groups.get(g.group).push(g); });
+    const sorted = [...groups.entries()].sort((a, b) => (a[1][0].groupLabel || '').localeCompare(b[1][0].groupLabel || ''));
+    list.innerHTML = sorted.map(([gid, members]) => {
+      const chips = members.map(g => `
+        <div class="st-chip ${isSel(g.key) ? 'st-sel' : ''}" data-drag-key="${esc(g.key)}" tabindex="0">
+          ${sideTag(g)}<span>${esc(g.name)}</span>${g.category ? `<span class="st-where">${esc(g.category)}</span>` : ''}
+        </div>`).join('');
+      if(members.length < 2) return `<div class="st-group">${chips}</div>`;
+      const gsel = selected && selected.group === gid;
+      return `<div class="st-group">
+        <div class="st-group-head ${gsel ? 'st-sel' : ''}" data-drag-group="${esc(gid)}" tabindex="0" title="Drag or tap to seat this group together">
+          <span>${esc(members[0].groupLabel)}</span><small>${members.length} · seat together</small>
+        </div>${chips}</div>`;
+    }).join('');
+  }
+  function vizHtml(t){
+    const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : new Set();
+    const dots = [];
+    if(t.shape === 'round'){
+      const size = 96, r = 40, cx = size / 2;
+      for(let i = 0; i < t.seats; i++){
+        const a = -Math.PI / 2 + (2 * Math.PI * i) / t.seats;
+        dots.push([cx + r * Math.cos(a), cx + r * Math.sin(a), i]);
+      }
+      return `<div class="st-viz round" style="width:${size}px;height:${size}px" aria-hidden="true">
+        <div class="st-top" style="left:20px;top:20px;width:56px;height:56px"></div>
+        ${dots.map(([x, y, i]) => `<span class="st-dot ${t.guests[i] ? (hits.has(keyOf(t.guests[i])) ? 'hit' : 'on') : ''}" style="left:${x}px;top:${y}px" title="${esc(`Seat ${i + 1}${t.guests[i] ? ': ' + t.guests[i] : ''}`)}"></span>`).join('')}
+      </div>`;
+    }
+    const perSide = Math.ceil(t.seats / 2), w = Math.max(80, perSide * 18 + 16), h = 54;
+    for(let i = 0; i < t.seats; i++){
+      const top = i < perSide; const k = top ? i : i - perSide; const count = top ? perSide : t.seats - perSide;
+      dots.push([8 + (w - 16) * (k + .5) / count, top ? 8 : h - 8, i]);
+    }
+    return `<div class="st-viz long" style="width:${w}px;height:${h}px" aria-hidden="true">
+      <div class="st-top" style="left:6px;top:16px;width:${w - 12}px;height:${h - 32}px"></div>
+      ${dots.map(([x, y, i]) => `<span class="st-dot ${t.guests[i] ? (hits.has(keyOf(t.guests[i])) ? 'hit' : 'on') : ''}" style="left:${x}px;top:${y}px" title="${esc(`Seat ${i + 1}${t.guests[i] ? ': ' + t.guests[i] : ''}`)}"></span>`).join('')}
+    </div>`;
+  }
+  function renderTables(){
+    const c = chart(); const wrap = $('st-tables');
+    wrap.classList.toggle('st-has-sel', !!selected);
+    if(!c.tables.length){
+      wrap.innerHTML = `<div class="st-empty" style="grid-column:1/-1">No tables yet for the ${esc(CHARTS.find(x => x.id === chartId).label.toLowerCase())}. Add them above, for example 10 round tables of 8, then a long table for the wedding party.</div>`;
+      return;
+    }
+    const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : null;
+    const selLabel = selected ? (selected.key ? nameFor(selected.key) : (groupMembers(selected.group)[0] || {}).groupLabel) : '';
+    wrap.innerHTML = c.tables.map(t => {
+      const filled = t.guests.filter(Boolean).length;
+      const seats = t.guests.map((n, i) => {
+        const k = keyOf(n); const g = guestByKey.get(k);
+        return `<li class="st-seat ${n && hits && hits.has(k) ? 'st-hit' : ''}" data-table="${t.id}" data-seat="${i}" tabindex="0">
+          <span class="st-num">${i + 1}</span>
+          ${n ? `<span class="st-g ${isSel(k) ? 'st-sel' : ''}" data-drag-key="${esc(k)}">${sideTag(g)}<span class="st-gname">${esc(n)}</span>${warnTag(n)}</span>
+                 <button class="st-x" data-act="unseat" data-key="${esc(k)}" title="Move to not seated" aria-label="Move ${esc(n)} to not seated">×</button>`
+               : '<span class="st-open">Open seat</span>'}
+        </li>`;
+      }).join('');
+      return `<div class="st-table" data-table="${t.id}">
+        <div class="st-table-head">
+          <input class="st-tname" data-act="rename" data-table="${t.id}" value="${esc(t.name)}" aria-label="Table name">
+          <span class="st-count ${filled === t.seats ? 'full' : ''}">${filled}/${t.seats}</span>
+        </div>
+        <button class="st-btn st-seat-here" data-act="seat-here" data-table="${t.id}">Seat ${esc(selLabel)} here</button>
+        ${vizHtml(t)}
+        <ol class="st-seats">${seats}</ol>
+        <div class="st-table-foot">
+          Seats <input type="number" min="1" max="${MAX_SEATS}" value="${t.seats}" data-act="seats" data-table="${t.id}" aria-label="Number of seats">
+          <select data-act="shape" data-table="${t.id}" aria-label="Table shape">
+            <option value="round" ${t.shape === 'round' ? 'selected' : ''}>Round</option>
+            <option value="long" ${t.shape === 'long' ? 'selected' : ''}>Long</option>
+          </select>
+          <span class="st-spacer"></span>
+          <button class="st-btn" data-act="clear" data-table="${t.id}">Clear</button>
+          <button class="st-btn danger" data-act="delete" data-table="${t.id}">Delete</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function renderStats(){
+    const c = chart();
+    const totalSeats = c.tables.reduce((s, t) => s + t.seats, 0);
+    const seated = c.tables.reduce((s, t) => s + t.guests.filter(Boolean).length, 0);
+    const waiting = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key)).length;
+    $('st-stats').innerHTML = `<b>${seated}</b> seated · <b>${waiting}</b> still to seat · <b>${totalSeats - seated}</b> open seats · ${c.tables.length} table${c.tables.length === 1 ? '' : 's'}`;
+  }
+  function renderSelbar(){
+    const bar = $('st-selbar');
+    if(!selected){ bar.classList.remove('visible'); return; }
+    let text;
+    if(selected.key){
+      const seat = locate(selected.key);
+      text = `${nameFor(selected.key)} selected. Tap a seat to place or swap${seat ? '' : ', or a table’s “Seat here”'}.`;
+      $('st-selbar-unseat').style.display = seat ? '' : 'none';
+    } else {
+      const m = groupMembers(selected.group);
+      text = `${(m[0] || {}).groupLabel || 'Group'} selected. Tap a table’s “Seat here” or a seat.`;
+      $('st-selbar-unseat').style.display = 'none';
+    }
+    $('st-selbar-text').textContent = text;
+    bar.classList.add('visible');
+  }
+  function render(){
+    if(!loaded) return;
+    $('st-title').textContent = CHARTS.find(c => c.id === chartId).label + ' seating';
+    renderFilter(); renderPool(); renderTables(); renderStats(); renderSelbar(); showNotice();
+  }
+
+  // ---------------------------------------------------------------- tap + drag
+  function handleTap(el){
+    const seatEl = el.closest('.st-seat');
+    const key = el.dataset.dragKey, group = el.dataset.dragGroup;
+    if(selected){
+      if(seatEl){
+        const tId = seatEl.dataset.table, i = +seatEl.dataset.seat;
+        const sk = keyOf(tableById(tId).guests[i]);
+        if(selected.key && sk === selected.key){ selected = null; render(); return; }
+        if(selected.key) placeAt(selected.key, tId, i); else seatGroup(selected.group, tId, i);
+        selected = null; render(); return;
+      }
+      if(key && selected.key === key){ selected = null; render(); return; }
+      if(group && selected.group === group){ selected = null; render(); return; }
+    }
+    if(key) selected = { key };
+    else if(group) selected = { group };
+    render();
+  }
+
+  const body = $('st-body');
+  let drag = null, overEl = null, scrollRaf = null, lastY = 0;
+  body.addEventListener('pointerdown', e => {
+    if(e.button !== undefined && e.button !== 0) return;
+    if(e.target.closest('input,select,button,textarea,a')) return;
+    const dragEl = e.target.closest('[data-drag-key],[data-drag-group]');
+    const tapEl = dragEl || e.target.closest('.st-seat');
+    if(!tapEl) return;
+    if(dragEl) e.preventDefault();
+    const sx = e.clientX, sy = e.clientY; let moved = false;
+    const onMove = ev => {
+      if(!dragEl || moved) return;
+      if(Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8){ moved = true; cleanup(); beginDrag(dragEl, ev.clientX, ev.clientY); }
+    };
+    const onUp = () => { cleanup(); if(!moved) handleTap(tapEl); };
+    const onCancel = () => cleanup();
+    function cleanup(){
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
+    }
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+  });
+  body.addEventListener('keydown', e => {
+    if((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-drag-key],[data-drag-group],.st-seat')){
+      e.preventDefault(); handleTap(e.target);
+    }
+  });
+
+  function beginDrag(el, x, y){
+    const key = el.dataset.dragKey, group = el.dataset.dragGroup;
+    const ghost = document.createElement('div');
+    ghost.className = 'st-ghost';
+    ghost.textContent = key ? nameFor(key) : `${(groupMembers(group)[0] || {}).groupLabel} (${groupMembers(group).filter(g => !locate(g.key)).length})`;
+    document.body.appendChild(ghost);
+    drag = { key, group, ghost };
+    moveGhost(x, y);
+    document.addEventListener('pointermove', onDragMove);
+    document.addEventListener('pointerup', onDragEnd);
+    document.addEventListener('pointercancel', onDragEnd);
+    lastY = y; scrollRaf = requestAnimationFrame(autoScroll);
+  }
+  function moveGhost(x, y){ drag.ghost.style.left = x + 'px'; drag.ghost.style.top = y + 'px'; }
+  function dropTarget(x, y){
+    const el = document.elementFromPoint(x, y);
+    if(!el) return null;
+    return el.closest('.st-seat') || el.closest('.st-table') || el.closest('#st-pool');
+  }
+  function onDragMove(e){
+    if(!drag) return;
+    moveGhost(e.clientX, e.clientY); lastY = e.clientY;
+    const t = dropTarget(e.clientX, e.clientY);
+    if(t !== overEl){ if(overEl) overEl.classList.remove('drag-over'); overEl = t; if(overEl) overEl.classList.add('drag-over'); }
+  }
+  // Scrolls the seating window while dragging near its top or bottom edge
+  function autoScroll(){
+    if(!drag) return;
+    const m = $('adm-main'); const edge = 70;
+    if(lastY < edge) m.scrollTop -= Math.ceil((edge - lastY) / 5);
+    else if(lastY > innerHeight - edge) m.scrollTop += Math.ceil((lastY - (innerHeight - edge)) / 5);
+    scrollRaf = requestAnimationFrame(autoScroll);
+  }
+  function onDragEnd(e){
+    if(!drag) return;
+    document.removeEventListener('pointermove', onDragMove);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragEnd);
+    cancelAnimationFrame(scrollRaf);
+    const target = e.type === 'pointercancel' ? null : dropTarget(e.clientX, e.clientY);
+    if(overEl) overEl.classList.remove('drag-over'); overEl = null;
+    drag.ghost.remove();
+    const { key, group } = drag; drag = null;
+    if(!target) return;
+    selected = null;
+    if(target.id === 'st-pool'){ if(key) unseat(key); render(); return; }
+    const tId = target.dataset.table;
+    const seat = target.classList.contains('st-seat') ? +target.dataset.seat : null;
+    if(key){ if(seat === null) placeInTable(key, tId); else placeAt(key, tId, seat); }
+    else seatGroup(group, tId, seat === null ? undefined : seat);
+    render();
+  }
+
+  // ---------------------------------------------------------------- controls
+  body.addEventListener('click', e => {
+    const tab = e.target.closest('[data-chart]');
+    if(tab){ chartId = tab.dataset.chart; selected = null; query = ''; $('st-search').value = ''; render(); return; }
+    const b = e.target.closest('button[data-act]'); if(!b) return;
+    const t = b.dataset.table ? tableById(b.dataset.table) : null;
+    switch(b.dataset.act){
+      case 'unseat': unseat(b.dataset.key); break;
+      case 'seat-here':
+        if(!selected || !t) break;
+        if(selected.key) placeInTable(selected.key, t.id); else seatGroup(selected.group, t.id);
+        selected = null; render(); break;
+      case 'clear':
+        if(t && t.guests.some(Boolean) && confirm(`Move everyone at ${t.name} to not seated?`)){ t.guests = Array(t.seats).fill(''); changed(); }
+        break;
+      case 'delete':
+        if(!t) break;
+        if(t.guests.some(Boolean) ? confirm(`Delete ${t.name}? The ${t.guests.filter(Boolean).length} people there go back to not seated.`) : true){
+          chart().tables = chart().tables.filter(x => x !== t); changed();
+        }
+        break;
+    }
+  });
+  body.addEventListener('change', e => {
+    const el = e.target; const t = el.dataset.table ? tableById(el.dataset.table) : null;
+    if(el.dataset.act === 'rename' && t){ t.name = el.value.trim() || t.name; changed(); }
+    else if(el.dataset.act === 'seats' && t){ setSeats(t, el.value); }
+    else if(el.dataset.act === 'shape' && t){ t.shape = el.value === 'long' ? 'long' : 'round'; changed(); }
+    else if(el.id === 'st-filter'){ chart().filter = el.value; selected = null; changed(); }
+  });
+  $('st-search').addEventListener('input', e => { query = e.target.value; renderPool(); renderTables(); });
+  $('st-add-btn').addEventListener('click', () => {
+    const n = Math.max(1, Math.min(60, parseInt($('st-add-n').value, 10) || 1));
+    addTables(n, $('st-add-seats').value, $('st-add-shape').value, $('st-add-name').value);
+    $('st-add-name').value = '';
+  });
+  $('st-autofill').addEventListener('click', () => {
+    if(confirm('Seat every group that isn\'t seated yet, keeping each group at one table and filling tables in order? You can still move anyone afterwards.')) autofill();
+  });
+  $('st-selbar-cancel').addEventListener('click', () => { selected = null; render(); });
+  $('st-selbar-unseat').addEventListener('click', () => { if(selected && selected.key) unseat(selected.key); selected = null; render(); });
+
+  // ---------------------------------------------------------------- export / print
+  function rowsForExport(){
+    const rows = [];
+    chart().tables.forEach(t => t.guests.forEach((n, i) => {
+      const g = guestByKey.get(keyOf(n)) || {};
+      rows.push([t.name, i + 1, n || '', n ? (g.groupLabel || '') : '', n ? (g.side || '') : '', n ? (g.rsvp || '') : '']);
+    }));
+    return rows;
+  }
+  $('st-export').addEventListener('click', () => {
+    const head = ['Table', 'Seat', 'Guest', 'Group', 'Side', 'RSVP'];
+    const lines = [head, ...rowsForExport()].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','));
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(lines.join('\n'));
+    a.download = `seating-${chartId}.csv`;
+    a.click();
+  });
+  $('st-print').addEventListener('click', () => {
+    const def = CHARTS.find(x => x.id === chartId);
+    const w = window.open('', '_blank');
+    if(!w){ flash('Your browser blocked the print window.', true); return; }
+    const tables = chart().tables.map(t => `<section><h2>${esc(t.name)}</h2><ol>${t.guests.map(n => `<li>${n ? esc(n) : '<span class="o">open</span>'}</li>`).join('')}</ol></section>`).join('');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(def.label)} seating</title>
+      <style>body{font-family:Georgia,serif;color:#28231F;margin:32px}h1{font-weight:normal;font-style:italic}
+      .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px}
+      section{break-inside:avoid;border:1px solid #ccc;padding:10px 14px}h2{font-size:1.05rem;margin:0 0 6px}
+      ol{margin:0;padding-left:22px;font-size:.9rem;line-height:1.6}.o{color:#999;font-style:italic}</style></head>
+      <body><h1>${esc(def.label)}</h1><div class="g">${tables}</div><script>print()<\/script></body></html>`);
+    w.document.close();
+  });
+
+  // ---------------------------------------------------------------- import from the sheet
+  // Reads a whole tab copied from Excel or Google Sheets (tab-separated). Every column
+  // headed "Name" starts a block, so the Guest List tab's bride and groom halves both
+  // come through. A new household starts on a row with an address or headcount (or a
+  // "THE BRIDE"/"THE GROOM" row); rows under it without one belong to that household.
+  function parseSheet(text){
+    const rows = text.replace(/\r/g, '').split('\n').map(l => l.split('\t'));
+    const out = []; let hh = 0;
+    let blocks = null;
+    const norm = s => String(s || '').trim().toLowerCase();
+    for(const row of rows){
+      const nameCols = row.map((c, i) => norm(c) === 'name' ? i : -1).filter(i => i >= 0);
+      if(nameCols.length){
+        blocks = nameCols.map(c => {
+          const find = (re, from, to) => { for(let i = from; i <= to; i++) if(re.test(norm(row[i]))) return i; return -1; };
+          return { name: c, side: find(/^party$|^side$/, c - 1, c - 1), cat: find(/^category$/, c + 1, c + 2),
+                   addr: find(/^address(es)?$/, c + 1, c + 4), count: find(/headcount|^count$/, c + 1, c + 6), hh: null };
+        });
+        continue;
+      }
+      if(!blocks) continue;
+      blocks.forEach(b => {
+        const name = String(row[b.name] || '').trim();
+        if(!name || /^(name|total)$/i.test(name)) return;
+        const sideRaw = b.side >= 0 ? String(row[b.side] || '').trim() : '';
+        const side = /bride/i.test(sideRaw) ? 'Bride' : /groom/i.test(sideRaw) ? 'Groom' : '';
+        const startsHousehold = /^the /i.test(sideRaw)
+          || (b.addr >= 0 && String(row[b.addr] || '').trim())
+          || (b.count >= 0 && String(row[b.count] || '').trim() !== '')
+          || b.hh === null || (b.addr < 0 && b.count < 0);
+        if(startsHousehold) b.hh = 'r' + (++hh);
+        out.push({ name, side, category: b.cat >= 0 ? String(row[b.cat] || '').trim() : '', household: b.hh });
+      });
+    }
+    return out;
+  }
+  function importPreview(){
+    const rows = parseSheet($('st-imp-text').value);
+    const kind = document.querySelector('input[name=st-imp-kind]:checked').value;
+    const el = $('st-imp-preview');
+    if(!$('st-imp-text').value.trim()){ el.textContent = 'Nothing pasted yet.'; return rows; }
+    if(!rows.length){ el.textContent = 'I couldn\'t find a column headed “Name”. Copy the whole tab, including its header row.'; return rows; }
+    const households = new Set(rows.map(r => r.household)).size;
+    const bride = rows.filter(r => r.side === 'Bride').length, groom = rows.filter(r => r.side === 'Groom').length;
+    el.textContent = kind === 'guests'
+      ? `Found ${rows.length} guests in ${households} households${bride || groom ? ` (${bride} bride's side, ${groom} groom's side)` : ''}.`
+      : `Found ${rows.length} people for the rehearsal dinner.`;
+    return rows;
+  }
+  $('st-imp-text').addEventListener('input', importPreview);
+  document.querySelectorAll('input[name=st-imp-kind]').forEach(r => r.addEventListener('change', importPreview));
+  $('st-import-open').addEventListener('click', () => { $('st-import').classList.add('visible'); importPreview(); });
+  $('st-import-close').addEventListener('click', () => $('st-import').classList.remove('visible'));
+  $('st-imp-save').addEventListener('click', async () => {
+    const rows = importPreview(); if(!rows.length) return;
+    const kind = document.querySelector('input[name=st-imp-kind]:checked').value;
+    const btn = $('st-imp-save'); btn.disabled = true; btn.textContent = 'Importing…';
+    try {
+      await ensureDb();
+      if(kind === 'guests'){
+        const seen = new Set();
+        const clean = rows.filter(r => { const k = keyOf(r.name); if(seen.has(k)) return false; seen.add(k); return true; })
+                          .map(r => ({ name: r.name, side: r.side, category: r.category, household: r.household }));
+        await fm.setDoc(fm.doc(db, 'seating', 'guestbook'), { guests: clean, importedAt: new Date().toISOString() });
+        guestbook = clean;
+      } else {
+        const c = charts['rehearsal-dinner'];
+        c.invited = [...new Set(rows.map(r => r.name))];
+        // People on the rehearsal list who aren't in the main import still need a guest entry
+        const known = new Set(guestbook.map(r => keyOf(r.name)));
+        const extra = rows.filter(r => !known.has(keyOf(r.name)));
+        if(extra.length){
+          guestbook = guestbook.concat(extra.map(r => ({ name: r.name, side: '', category: r.category, household: 'rd-' + keyOf(r.name) })));
+          await fm.setDoc(fm.doc(db, 'seating', 'guestbook'), { guests: guestbook, importedAt: new Date().toISOString() });
+        }
+        c.filter = 'invited';
+        dirty.add('rehearsal-dinner');
+        await flush();
+      }
+      await reloadGuests();
+      $('st-import').classList.remove('visible');
+      $('st-imp-text').value = '';
+      flash(kind === 'guests' ? `Imported ${rows.length} guests.` : `Rehearsal dinner list set to ${rows.length} people.`);
+    } catch(e){
+      alert(isDenied(e) ? 'The database doesn\'t allow this yet. Add the seating rule from the pull request in Firebase, then try again.' : 'Could not import: ' + e.message);
+    }
+    btn.disabled = false; btn.textContent = 'Import';
+  });
+  async function reloadGuests(){
+    const keep = charts;
+    await loadAll();
+    // keep unsaved table edits
+    Object.keys(keep).forEach(id => { if(dirty.has(id)) charts[id] = keep[id]; });
+    render();
+  }
+
+  // ---------------------------------------------------------------- seating show / hide
+  async function showSeating(id){
+    if(CHARTS.some(c => c.id === id) && chartId !== id){ chartId = id; selected = null; query = ''; $('st-search').value = ''; }
+    if(loaded){ render(); return; }
+    $('st-stats').textContent = 'Loading…';
+    try {
+      await loadAll();
+      render();
+    } catch(e){
+      $('st-stats').textContent = /No Firebase App/i.test(String(e && e.message)) ? 'Sign in to admin first.' : 'Could not load the guest list. Check your connection and try again.';
+    }
+  }
+  async function hideSeating(){
+    selected = null; renderSelbar();
+    if(dirty.size && !rulesBlocked) await flush();
+  }
+  addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if($('st-import').classList.contains('visible')) $('st-import').classList.remove('visible');
+    else if(selected){ selected = null; render(); }
+  });
+  addEventListener('beforeunload', e => { if(dirty.size && !rulesBlocked){ flush(); e.preventDefault(); } });
+
+  // ================================================================ admin page
+  // The side menu is built from a list of items. Each item either shows a section
+  // of this page or runs an existing admin tool (links, background photo).
+  //   window.weltonAdmin.addSection({ id, group, label, description, render(el), onShow(el) })
+  // adds a section from any other script; calls made before this runs are queued
+  // in window.weltonAdminQueue.
+  const hub = $('adm-hub'), navEl = $('adm-nav'), mainEl = $('adm-main');
+  const GROUP_ORDER = ['', 'Guests', 'Seating'];
+  const DASH_INFO = {
+    responses: ['RSVP responses', 'Who has replied, who is coming, notes, and the CSV export.'],
+    guestlist: ['Guest list & groups', 'Add guests, group households, and tag categories.'],
+    events:    ['Extra events', 'Bridal lunch and other events guests can RSVP to.'],
+  };
+  const extraSections = [];
+  let items = [], current = null, moved = [], dashLoaded = false;
+
+  function dashPanes(){
+    return [...document.querySelectorAll('#dashboard-modal .am2-pane, #adm-main .am2-pane')];
+  }
+  function buildItems(){
+    items = [{ id:'overview', group:'', label:'Overview', sec:'adm-sec-overview' }];
+    dashPanes().forEach(p => {
+      const name = p.id.replace(/^pane-/, '');
+      const tab = document.getElementById('tab-' + name);
+      const info = DASH_INFO[name] || [tab ? tab.textContent.trim() : name, ''];
+      items.push({ id: name, group:'Guests', label: info[0], desc: info[1], sec: 'adm-sec-dash-' + name, pane: p, show: loadDashboard });
+    });
+    CHARTS.forEach(c => items.push({ id: 'seating-' + c.id, group:'Seating', label: c.label,
+      desc: c.id === 'tate-house' ? 'Tables and seats for the reception.' : 'Tables and seats for the rehearsal dinner.',
+      sec: 'adm-sec-seating', show: () => showSeating(c.id) }));
+    extraSections.forEach(x => items.push(x));
+    if($('ab-links')) items.push({ id:'links', group:'Site', label:'Links & party password', desc:'Hotels, registry, and the wedding party portal.', action: () => $('ab-links').click(), ext:true });
+    if($('ab-bg')) items.push({ id:'background', group:'Site', label:'Background photo', desc:'Change the photo behind the site.', action: () => $('ab-bg').click(), ext:true });
+  }
+  function ensureSection(it){
+    if(!it.sec){ it.sec = 'adm-sec-x-' + it.id; }
+    let sec = document.getElementById(it.sec);
+    if(!sec){
+      sec = document.createElement('section');
+      sec.className = 'adm-sec'; sec.id = it.sec;
+      sec.innerHTML = `<div class="adm-sec-head"><h2>${esc(it.label)}</h2>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div><div class="adm-sec-body"></div>`;
+      mainEl.appendChild(sec);
+      if(it.render){ try { it.render(sec.querySelector('.adm-sec-body')); } catch(e){ console.error(e); } }
+    }
+    return sec;
+  }
+  function renderNav(){
+    const groups = [...new Set([...GROUP_ORDER, ...items.map(i => i.group).filter(g => g !== 'Site'), 'Site'])];
+    navEl.innerHTML = groups.map(g => {
+      const list = items.filter(i => i.group === g);
+      if(!list.length) return '';
+      return (g ? `<div class="adm-nav-group">${esc(g)}</div>` : '') + list.map(i =>
+        `<button type="button" data-nav="${esc(i.id)}" class="${current === i.id ? 'active' : ''}" ${current === i.id ? 'aria-current="page"' : ''}>${esc(i.label)}${i.ext ? '<span class="adm-ext">↗</span>' : ''}</button>`).join('');
+    }).join('');
+    $('adm-cards').innerHTML = items.filter(i => i.id !== 'overview').map(i =>
+      `<button type="button" class="adm-card" data-nav="${esc(i.id)}"><small>${esc(i.group)}</small><b>${esc(i.label)}</b><span>${esc(i.desc || '')}</span></button>`).join('');
+  }
+  async function go(id){
+    const it = items.find(i => i.id === id) || items[0];
+    hub.classList.remove('nav-open'); $('adm-menu').setAttribute('aria-expanded', 'false');
+    if(it.action){ it.action(); return; }
+    if(current && current.startsWith('seating-') && !it.id.startsWith('seating-')) hideSeating();
+    current = it.id;
+    const sec = ensureSection(it);
+    mainEl.querySelectorAll('.adm-sec').forEach(s => s.classList.toggle('active', s === sec));
+    $('adm-crumb').textContent = it.id === 'overview' ? '' : it.label;
+    renderNav();
+    mainEl.scrollTop = 0;
+    history.replaceState(null, '', location.pathname + location.search + '#admin-' + it.id);
+    if(it.show){ try { await it.show(sec); } catch(e){ console.error(e); } }
+    if(it.onShow){ try { it.onShow(sec.querySelector('.adm-sec-body') || sec); } catch(e){ console.error(e); } }
+  }
+  // The RSVP dashboard's panes are shown inside this page while it's open and put
+  // back in the dashboard window when it closes, so both ways in keep working.
+  function borrowPanes(){
+    items.filter(i => i.pane).forEach(i => {
+      const sec = ensureSection(i);
+      moved.push({ pane: i.pane, parent: i.pane.parentNode, next: i.pane.nextSibling });
+      sec.querySelector('.adm-sec-body').appendChild(i.pane);
+    });
+  }
+  function returnPanes(){
+    // last first, so each pane's old next sibling is back in place before it's needed
+    moved.slice().reverse().forEach(m => m.parent.insertBefore(m.pane, m.next && m.next.parentNode === m.parent ? m.next : null));
+    moved = [];
+  }
+  // Uses the dashboard's own loader: it fills the panes wherever they are.
+  function loadDashboard(){
+    if(dashLoaded) return;
+    const dash = $('ab-dashboard'), modal = $('dashboard-modal');
+    if(!dash || !modal) return;
+    dashLoaded = true;
+    dash.click();
+    modal.classList.remove('visible');
+  }
+  function openHub(id){
+    const bar = $('admin-bar');
+    if(bar && bar.classList.contains('open')) $('ab-open').click();
+    if(!hub.classList.contains('visible')){
+      buildItems();
+      borrowPanes();
+      dashLoaded = false;
+      hub.classList.add('visible');
+      document.body.classList.add('adm-open');
+    }
+    go(id || 'overview');
+  }
+  async function closeHub(){
+    if(current && current.startsWith('seating-')) await hideSeating();
+    returnPanes();
+    hub.classList.remove('visible', 'nav-open');
+    document.body.classList.remove('adm-open');
+    current = null;
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  hub.addEventListener('click', e => {
+    const b = e.target.closest('[data-nav]');
+    if(b){ go(b.dataset.nav); }
+  });
+  $('adm-back').addEventListener('click', closeHub);
+  $('adm-menu').addEventListener('click', () => {
+    const open = hub.classList.toggle('nav-open');
+    $('adm-menu').setAttribute('aria-expanded', open);
+  });
+
+  window.weltonAdmin = {
+    addSection(def){
+      if(!def || !def.id || !def.label) return;
+      const it = { id: String(def.id), group: def.group || 'More', label: def.label, desc: def.description || '', render: def.render, onShow: def.onShow };
+      extraSections.push(it);
+      if(hub.classList.contains('visible')){ buildItems(); renderNav(); }
+    },
+    open: id => openHub(id),
+  };
+  (window.weltonAdminQueue || []).forEach(d => window.weltonAdmin.addSection(d));
+
+  // "Admin page" goes first in the Controls panel.
+  const actions = document.querySelector('#admin-bar .ab-actions');
+  if(actions){
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'ab-action'; btn.id = 'ab-admin-page';
+    btn.innerHTML = 'Admin page <small>RSVPs, guest list, groups and seating in one place</small>';
+    actions.prepend(btn);
+    btn.addEventListener('click', () => openHub());
+  }
+  // ?admin#admin-seating-tate-house (or any section) opens straight to it once signed in.
+  function openFromHash(){
+    const m = location.hash.match(/^#admin-([\w-]+)$/);
+    if(m && document.body.classList.contains('admin-mode')) openHub(m[1]);
+  }
+  let wasAdmin = document.body.classList.contains('admin-mode');
+  new MutationObserver(() => {
+    const isAdmin = document.body.classList.contains('admin-mode');
+    if(isAdmin === wasAdmin) return;
+    wasAdmin = isAdmin;
+    if(isAdmin) openFromHash();
+    else if(hub.classList.contains('visible')) closeHub();
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('hashchange', openFromHash);
+})();
+</script>
+
+<!-- ============================================================
      HOUSE STYLE
      One block that sets the page's typographic manner: upright
      Caslon titles, sentence-case labels, square corners, no

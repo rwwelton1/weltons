@@ -6961,6 +6961,21 @@ html.seal-on .seal-splash::after{
     if(!loaded){ try { await loadAll(); } catch(e){ /* the import shows its own error */ } }
   }
   $('st-import-open').addEventListener('click', openImport);
+  // The Guest list pane's "Add guests" box adds one guest per line. If the guest list
+  // text meant for the import is pasted there, send it to the import instead, so a
+  // line like "Bride: A + B" never becomes a guest's name.
+  {
+    document.addEventListener('click', e => {
+      if(!e.target.closest || !e.target.closest('#gl-save-btn')) return;
+      const box = $('gl-names');
+      if(!box || !/^\s*(bride|groom|other)\s*:/im.test(box.value)) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      $('st-imp-text').value = box.value;
+      box.value = '';
+      const kind = document.querySelector('input[name=st-imp-kind][value=guests]'); if(kind) kind.checked = true;
+      openImport();
+    }, true);
+  }
   $('st-import-close').addEventListener('click', () => $('st-import').classList.remove('visible'));
   $('st-imp-save').addEventListener('click', async () => {
     const rows = importPreview(); if(!rows.length && !(rows.eventLists || []).length) return;

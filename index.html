@@ -2050,7 +2050,7 @@ html.seal-on .seal-splash::after{
     start:    '20270403T213000Z',   // 5:30 PM EDT
     end:      '20270404T023000Z',   // 10:30 PM EDT
     location: 'Tate House, 2973 GA-53, Tate, GA 30177',
-    details:  'Ceremony at 5:30 PM at Tate House, with cocktails, dinner and dancing to follow.'
+    details:  'Ceremony at 5:30 PM in the Tate House Gardens. Please be seated by 5:15 PM.'
   };
   function icsText(){
     const e = v => v.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\n/g,'\\n');
@@ -4147,6 +4147,29 @@ html.seal-on .seal-splash::after{
      the Firestore collection "siteContent"; guests never see the admin UI.
      ============================================================ -->
 <style>
+  /* ---- Section order (admin only) ---- */
+  .sec-order-tools{display:none}
+  body.admin-mode .sec-order-tools{
+    display:flex;align-items:center;gap:6px;
+    position:absolute;top:12px;right:12px;z-index:30;
+    padding:5px 6px 5px 14px;border:1px solid var(--line);border-radius:30px;
+    background:var(--ivory);box-shadow:0 2px 10px rgba(0,0,0,.08);
+  }
+  .sec-order-tools .sot-label{
+    font-family:var(--sans);font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink-soft);margin-right:4px;white-space:nowrap;
+  }
+  .sec-order-tools button{
+    width:34px;height:34px;padding:0;line-height:1;
+    border:1px solid var(--line);border-radius:50%;
+    background:var(--ivory);color:var(--ink-soft);
+    font-family:var(--sans);font-size:.8rem;cursor:pointer;
+    display:grid;place-items:center;transition:.2s;
+  }
+  .sec-order-tools button:hover{background:var(--ink);color:var(--ivory);border-color:var(--ink)}
+  .sec-order-tools button:disabled{opacity:.28;cursor:default}
+  .sec-order-tools button:disabled:hover{background:var(--ivory);color:var(--ink-soft);border-color:var(--line)}
+
   /* ---- Schedule editing (admin only) ---- */
   .sched-tools,.sched-add,.sched-addday{display:none}
   body.admin-mode .sched-row{position:relative;padding-right:96px}
@@ -5185,6 +5208,7 @@ html.seal-on .seal-splash::after{
     document.querySelectorAll('[data-dirty]').forEach(el => el.removeAttribute('data-dirty'));
     SCHEDULES.forEach(renderSchedule);
     renderTodos();
+    renderSectionOrder();
     wireEditables();
     setStatus('Saving…');
     try {
@@ -5196,6 +5220,113 @@ html.seal-on .seal-splash::after{
       console.error('Schedule save failed:', e);
       setStatus('Save failed');
     }
+  }
+
+  // ============================================================
+  //  SECTION ORDER — move whole page sections up and down (admin)
+  //  The order is a list of section ids saved as "layout-sections" in
+  //  siteContent/main, alongside the text. With no saved list the page keeps
+  //  its built-in order. The menu links and the roman numerals follow along.
+  // ============================================================
+  const SECTION_KEY = 'layout-sections';
+  const SECTION_NAMES = {
+    story:'Our Story', schedule:'Schedule', 'wedding-party':'Wedding Party',
+    venue:'Venue', gallery:'Photo Gallery', travel:'Travel', faq:'FAQ',
+    registry:'Registry', rsvp:'RSVP'
+  };
+  const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV'];
+  const mainEl = document.getElementById('main-content');
+
+  // A unit is a section plus anything after it before the next section, so
+  // the botanical plate stays under the gallery wherever the gallery goes.
+  function sectionUnits(){
+    const units = [];
+    let cur = null;
+    Array.from(mainEl ? mainEl.children : []).forEach(el => {
+      if(el.tagName === 'SECTION' && el.id){ cur = { id:el.id, nodes:[el] }; units.push(cur); }
+      else if(cur) cur.nodes.push(el);
+    });
+    return units;
+  }
+  const BUILTIN_SECTIONS = sectionUnits().map(u => u.id);
+  let sectionStart = null;
+  if(mainEl && BUILTIN_SECTIONS.length){
+    sectionStart = document.createComment(' sections start ');
+    mainEl.insertBefore(sectionStart, document.getElementById(BUILTIN_SECTIONS[0]));
+  }
+
+  function desiredSectionOrder(){
+    const saved = savedContent[SECTION_KEY];
+    if(!Array.isArray(saved) || !saved.length) return BUILTIN_SECTIONS.slice();
+    const order = saved.filter(id => BUILTIN_SECTIONS.includes(id));
+    // A section added to the site later than the saved order goes in at its
+    // built-in place rather than disappearing to the bottom.
+    BUILTIN_SECTIONS.forEach((id, i) => {
+      if(!order.includes(id)) order.splice(Math.min(i, order.length), 0, id);
+    });
+    return order;
+  }
+
+  function renderSectionOrder(){
+    if(!sectionStart) return;
+    const units = sectionUnits();
+    const byId = Object.fromEntries(units.map(u => [u.id, u]));
+    const order = desiredSectionOrder().filter(id => byId[id]);
+    // Only touch the page when the order actually differs
+    if(order.join('|') !== units.map(u => u.id).join('|')){
+      let ref = sectionStart;
+      order.forEach(id => byId[id].nodes.forEach(n => { ref.after(n); ref = n; }));
+    }
+    // Roman numerals in the section headings count in the new order
+    let n = 0;
+    order.forEach(id => {
+      const num = byId[id].nodes[0].querySelector('.sec-num');
+      if(num){ num.textContent = ROMAN[n] || String(n + 1); n++; }
+    });
+    // Menu links follow the same order
+    const nav = document.getElementById('navlinks');
+    if(nav){
+      const pos = li => {
+        const a = li.querySelector('a[href^="#"]');
+        const i = a ? order.indexOf(a.getAttribute('href').slice(1)) : -1;
+        return i < 0 ? Infinity : i;
+      };
+      Array.from(nav.children)
+        .map((li, i) => ({ li, i, p: pos(li) }))
+        .sort((a, b) => (a.p - b.p) || (a.i - b.i))
+        .forEach(({ li }) => nav.appendChild(li));
+    }
+    if(adminActive) wireSectionTools(order, byId);
+  }
+
+  function wireSectionTools(order, byId){
+    order.forEach((id, i) => {
+      const sec = byId[id].nodes[0];
+      let tools = sec.querySelector(':scope > .sec-order-tools');
+      if(!tools){
+        tools = document.createElement('div');
+        tools.className = 'sec-order-tools';
+        tools.innerHTML =
+          `<span class="sot-label">${esc(SECTION_NAMES[id] || id)}</span>` +
+          `<button type="button" class="sot-up" aria-label="Move this section up">↑</button>` +
+          `<button type="button" class="sot-down" aria-label="Move this section down">↓</button>`;
+        tools.querySelector('.sot-up').addEventListener('click', e => { e.stopPropagation(); moveSection(id, -1); });
+        tools.querySelector('.sot-down').addEventListener('click', e => { e.stopPropagation(); moveSection(id, 1); });
+        sec.insertBefore(tools, sec.firstChild);
+      }
+      tools.querySelector('.sot-up').disabled = i === 0;
+      tools.querySelector('.sot-down').disabled = i === order.length - 1;
+    });
+  }
+
+  function moveSection(id, dir){
+    const order = sectionUnits().map(u => u.id);
+    const i = order.indexOf(id), j = i + dir;
+    if(i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    saveStructure({ [SECTION_KEY]: order });
+    const sec = document.getElementById(id);
+    if(sec) sec.scrollIntoView({ behavior:'smooth', block:'start' });
   }
 
 
@@ -5491,6 +5622,7 @@ html.seal-on .seal-splash::after{
         // Rebuild any schedule the couple has restructured, then apply text.
         SCHEDULES.forEach(renderSchedule);
         renderTodos();
+        renderSectionOrder();
         buildEditableMap().forEach(({el,key}) => {
           if(savedContent[key]) el.innerHTML = savedContent[key];
         });
@@ -5573,6 +5705,8 @@ html.seal-on .seal-splash::after{
       Object.assign(savedContent, seedTodosFromDOM());
     }
     renderTodos();
+    // Page sections get their up/down arrows
+    renderSectionOrder();
 
     // ---- Text editables (dynamic from data-editable-key) ----
     wireEditables();

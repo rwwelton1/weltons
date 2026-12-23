@@ -1666,8 +1666,8 @@ html.seal-on .seal-splash::after{
       </div>
       <div class="sched-day" data-editable-key="sched-day-sat">Saturday, April 3</div>
       <div class="sched-row">
-        <div class="sched-time" data-editable-key="sched-1-time">4:00<small>PM</small></div>
-        <div class="sched-body"><h3 data-editable-key="sched-1-title">Ceremony</h3><p class="place" data-editable-key="sched-1-place">Tate House Gardens</p><p class="note" data-editable-key="sched-1-note">Please be seated by 3:45 PM.</p></div>
+        <div class="sched-time" data-editable-key="sched-1-time">5:30<small>PM</small></div>
+        <div class="sched-body"><h3 data-editable-key="sched-1-title">Ceremony</h3><p class="place" data-editable-key="sched-1-place">Tate House Gardens</p><p class="note" data-editable-key="sched-1-note">Please be seated by 5:15 PM.</p></div>
       </div>
       <div class="sched-row">
         <div class="sched-time" data-editable-key="sched-2-time">5:00<small>PM</small></div>
@@ -2047,10 +2047,10 @@ html.seal-on .seal-splash::after{
   // "Add to Calendar" sheet most reliably; otherwise one is generated here.
   const CAL = {
     title:    "Grayson & Ryan's Wedding",
-    start:    '20270403T210000Z',   // 5:00 PM EDT
+    start:    '20270403T213000Z',   // 5:30 PM EDT
     end:      '20270404T023000Z',   // 10:30 PM EDT
     location: 'Tate House, 2973 GA-53, Tate, GA 30177',
-    details:  'Ceremony at 5:00 PM at Tate House, with cocktails, dinner and dancing to follow.'
+    details:  'Ceremony at 5:30 PM at Tate House, with cocktails, dinner and dancing to follow.'
   };
   function icsText(){
     const e = v => v.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\n/g,'\\n');
@@ -2219,7 +2219,7 @@ html.seal-on .seal-splash::after{
   document.addEventListener('sitecontent:loaded', () => tick());
 
   // ---- Countdown ----
-  const target = new Date('2027-04-03T17:00:00-04:00');
+  const target = new Date('2027-04-03T17:30:00-04:00');
   const cEl = document.getElementById('count');
   function tick(){
     if(updateDayOf()) return;
@@ -3779,7 +3779,7 @@ html.seal-on .seal-splash::after{
             <div class="sched-body">
               <h3 data-editable-key="wp-5-title">Line Up</h3>
               <p class="place" data-editable-key="wp-5-place">Conservatory</p>
-              <p class="note" data-editable-key="wp-5-note">Guests are seated by 3:45. Ceremony at 4:00.</p>
+              <p class="note" data-editable-key="wp-5-note">Guests are seated by 5:15. Ceremony at 5:30.</p>
             </div>
           </div>
         </div>

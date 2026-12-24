@@ -6880,11 +6880,15 @@ html.seal-on .seal-splash::after{
   .st-rt .st-rdot{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
   .st-rt .st-rdot.on{fill:var(--sage);stroke:var(--sage)}
   .st-rt .st-rdot.hit{fill:#D8B64A;stroke:#D8B64A}
-  .st-rt .st-rname{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-family:var(--serif);font-style:italic;font-size:.74rem;color:var(--rose-ink);line-height:1.1;white-space:nowrap;pointer-events:none}
-  .st-rt .st-rname small{display:block;font-family:var(--sans);font-style:normal;font-size:.6rem;color:var(--ink-soft)}
+  .st-room{--rzf:1}
+  .st-rt .st-rname{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-family:var(--serif);font-style:italic;font-size:calc(.74rem * var(--rzf));color:var(--rose-ink);line-height:1.1;white-space:nowrap;pointer-events:none}
+  .st-rt .st-rname small{display:block;font-family:var(--sans);font-style:normal;font-size:calc(.6rem * var(--rzf));color:var(--ink-soft)}
   .st-rt.on .st-ttop{stroke:var(--rose-ink);stroke-width:3.5}
   .st-rt.drag-over .st-ttop{fill:rgba(156,111,96,.18);stroke:var(--rose-ink)}
-  .st-mk{background:var(--ink);color:var(--ivory);border-radius:6px;padding:7px 12px;font-family:var(--sans);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+  .st-zoom{display:inline-flex;align-items:center;gap:4px}
+  .st-zoom .st-btn{padding:6px 11px;font-size:.9rem;line-height:1}
+  .st-zoom output{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .st-mk{background:var(--ink);color:var(--ivory);border-radius:6px;padding:calc(7px * var(--rzf)) calc(12px * var(--rzf));font-family:var(--sans);font-size:calc(.72rem * var(--rzf));letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
   .st-mk.on{outline:3px solid var(--rose-ink);outline-offset:2px}
   .st-rt.moving,.st-mk.moving{cursor:grabbing;opacity:.85;z-index:5}
   .st-roomtool{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;background:var(--shell);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.8rem}
@@ -6991,6 +6995,12 @@ html.seal-on .seal-splash::after{
           <div id="st-roomwrap" hidden>
             <div class="st-roombar">
               <span class="st-hint">Drag tables to arrange the room. Tap a table, then drag its round handle or use the Turn controls to rotate it. You can also drop guests on a table here.</span>
+              <span class="st-zoom" role="group" aria-label="Zoom">Zoom
+                <button type="button" class="st-btn" data-act="room-zoom" data-z="-1" aria-label="Zoom out to fit more tables">−</button>
+                <output id="st-zoom-out">100%</output>
+                <button type="button" class="st-btn" data-act="room-zoom" data-z="1" aria-label="Zoom in">+</button>
+                <button type="button" class="st-btn" data-act="room-fit" style="font-size:.72rem">Fit all</button>
+              </span>
               <select id="st-mark-kind" aria-label="Room marker to add">
                 <option>Dance floor</option><option>Bar</option><option>DJ</option><option>Head table</option><option>Cake</option><option>Gifts</option><option>Entrance</option><option>Photo booth</option><option value="">Something else…</option>
               </select>
@@ -7068,6 +7078,10 @@ html.seal-on .seal-splash::after{
   const normShape = v => SHAPES[v] ? v : 'round';
   const ROOM_W = 1400, ROOM_H = 1000; // room plan units (7:5)
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : undefined;
+  // Room zoom: 1 is the original size; smaller shows the tables smaller so more fit
+  const ZOOM_MIN = 0.25, ZOOM_MAX = 1.5;
+  const clampZoom = z => Math.round(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) * 100) / 100;
+  const zoomOf = () => chart().roomScale || 1;
   const dirty = new Set();
   let saveTimer = null, saving = false;
 
@@ -7142,7 +7156,7 @@ html.seal-on .seal-splash::after{
     });
     const marks = (data && Array.isArray(data.marks) ? data.marks : [])
       .filter(m => m && m.text).map(m => ({ id: String(m.id || uid()), text: String(m.text).slice(0, 40), x: num(m.x) ?? 50, y: num(m.y) ?? 50 }));
-    return { tables, marks, filter: (data && data.filter) || def.defaultFilter,
+    return { tables, marks, roomScale: clampZoom(num(data && data.roomScale) ?? 1), filter: (data && data.filter) || def.defaultFilter,
              invited: Array.isArray(data && data.invited) ? data.invited.map(String) : [] };
   }
 
@@ -7340,6 +7354,7 @@ html.seal-on .seal-splash::after{
             return o;
           }),
           marks: (c.marks || []).map(m => ({ id: m.id, text: m.text, x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 })),
+          roomScale: c.roomScale || 1,
           updatedAt: new Date().toISOString()
         });
       }
@@ -7592,7 +7607,7 @@ html.seal-on .seal-splash::after{
     }).join('');
     const on = roomSel && roomSel.table === t.id;
     return `<div class="st-rt ${on ? 'on' : ''}" data-table="${t.id}" tabindex="0" role="button" aria-label="${esc(`${t.name}, ${filled} of ${t.seats} seats filled`)}"
-      style="left:${p.x}%;top:${p.y}%;width:${(bx.w / ROOM_W * 100).toFixed(2)}%">
+      style="left:${p.x}%;top:${p.y}%;width:${(bx.w / ROOM_W * 100 * zoomOf()).toFixed(2)}%">
       <div class="st-rrot" style="transform:rotate(${t.rot || 0}deg)">
         <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" aria-hidden="true">${topSvg(g, 'st-ttop')}${dots}</svg>
         ${on ? '<span class="st-rhandle" title="Drag to turn the table" aria-hidden="true">↻</span>' : ''}
@@ -7602,6 +7617,10 @@ html.seal-on .seal-splash::after{
   function renderRoom(){
     const c = chart(); const room = $('st-room');
     const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : null;
+    const z = zoomOf();
+    room.style.setProperty('--rzf', Math.max(0.6, Math.min(1.2, z)).toFixed(2));
+    room.style.backgroundSize = `${(5 * z).toFixed(2)}% ${(7 * z).toFixed(2)}%`;
+    $('st-zoom-out').textContent = Math.round(z * 100) + '%';
     if(roomSel && roomSel.table && !tableById(roomSel.table)) roomSel = null;
     if(roomSel && roomSel.mark && !(c.marks || []).some(m => m.id === roomSel.mark)) roomSel = null;
     room.innerHTML = c.tables.map(t => roomTableHtml(t, hits)).join('') +
@@ -7850,6 +7869,21 @@ html.seal-on .seal-splash::after{
       case 'room-turn': {
         const rt = roomSel && tableById(roomSel.table);
         if(rt){ freezeLayout(); setRot(rt, (rt.rot || 0) + (+b.dataset.deg || 0)); changed(); }
+        break;
+      }
+      case 'room-zoom': {
+        const c = chart(); const z = zoomOf(); const step = z <= 0.5 ? 0.05 : 0.1;
+        const nz = clampZoom(z + (+b.dataset.z || 0) * step);
+        if(nz !== z){ c.roomScale = nz; changed(); }
+        break;
+      }
+      case 'room-fit': {
+        // Picks the largest zoom at which every table fits in the room side by side, with space between them
+        const c = chart(); if(!c.tables.length) break;
+        const area = c.tables.reduce((s, t) => { const bx = geomBox(geom(t), false); return s + bx.w * bx.h; }, 0);
+        const nz = clampZoom(Math.floor(Math.sqrt((ROOM_W * ROOM_H * 0.45) / area) * 20) / 20);
+        c.roomScale = Math.min(nz, 1);
+        changed();
         break;
       }
       case 'room-straight': {

@@ -3500,13 +3500,14 @@ html.seal-on .seal-splash::after{
 <!-- ============================================================
      WEDDING PARTY PORTAL
      Access: add ?weddingparty to the URL → theweltons.org?weddingparty
-     or click "Party Portal" in the menu. Shared password, set in the
-     WP_PASSWORD constant in the script at the bottom of this block.
+     or click "Party Portal" in the menu. Shared password, set from
+     Admin → Links → Portal Password (only its fingerprint is saved).
 
-     NOTE ON PRIVACY: this is a deterrent, not real security. The page is
-     one file served to the browser, so anyone who views the source can
-     read the password. It keeps casual guests out of the party's business
-     — don't put anything here you'd mind a determined guest reading.
+     NOTE ON PRIVACY: this is a deterrent, not real security. The password
+     itself no longer appears in the source or the saved data, but the
+     portal's text does (saved site content is publicly readable), so a
+     determined person could still read it. Don't put anything here you'd
+     mind a determined guest reading.
 
      All text here is editable in admin mode like the rest of the site.
      ============================================================ -->
@@ -3936,15 +3937,23 @@ html.seal-on .seal-splash::after{
 <script>
 (function(){
   /* ------------------------------------------------------------
-     THE PASSWORD — change this one line to change it for everyone.
+     THE PASSWORD is set from Admin → Links → Portal Password.
+     Only a SHA-256 fingerprint of it is saved (Firestore
+     siteLinks/main "wp-password-hash") and kept here, so the page
+     source and the saved data never show the password itself.
      Compared case-insensitively and ignoring surrounding spaces.
+     WP_DEFAULT_HASH is only a fallback for when nothing is saved.
      ------------------------------------------------------------ */
-  const WP_PASSWORD = 'tatehouse2027';
+  const WP_DEFAULT_HASH = '844f0e47e4675d67b14c405746206c3e7f1a426ba109b6c20bd05cbdc416f86e';
+  let activeHash = WP_DEFAULT_HASH;
+  const norm  = s => (s || '').trim().toLowerCase();
 
-  // The password can also be changed from Admin → Links → Portal Password,
-  // which saves to Firestore and overrides the line above without a redeploy.
-  // Whichever is in force, the comparison below is the live one.
-  let activePassword = WP_PASSWORD;
+  // Same fingerprint the admin Links editor saves.
+  window.wpPasswordHash = async text => {
+    const bytes = new TextEncoder().encode(norm(text));
+    const buf = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  };
 
   const portal  = document.getElementById('wp-portal');
   const gate    = document.getElementById('wp-gate');
@@ -3954,12 +3963,11 @@ html.seal-on .seal-splash::after{
   const navLink = document.getElementById('wpNavLink');
   if(!portal) return;
 
-  // Remembering the unlock stores the password itself, so changing
-  // WP_PASSWORD above automatically locks everyone back out.
+  // Remembering the unlock stores the fingerprint, so changing the
+  // password automatically locks everyone back out.
   const STORE = 'wp-unlocked';
-  const norm  = s => (s || '').trim().toLowerCase();
   function remembered(){
-    try { return norm(localStorage.getItem(STORE)) === norm(activePassword); }
+    try { return localStorage.getItem(STORE) === activeHash; }
     catch(e){ return false; }
   }
 
@@ -4008,9 +4016,11 @@ html.seal-on .seal-splash::after{
     if(lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
-  function tryUnlock(){
-    if(norm(pw.value) === norm(activePassword)){
-      try { localStorage.setItem(STORE, pw.value.trim()); } catch(e){}
+  async function tryUnlock(){
+    let h = '';
+    try { h = await window.wpPasswordHash(pw.value); } catch(e){}
+    if(h && h === activeHash){
+      try { localStorage.setItem(STORE, h); } catch(e){}
       showContent();
     } else {
       err.textContent = 'That password doesn\u2019t match. Check the note we sent you.';
@@ -4046,12 +4056,20 @@ html.seal-on .seal-splash::after{
   // Let admin mode open the portal without a password once it's active
   window.openWeddingPartyPortal = () => open(true);
 
-  // Called once site links load from Firestore. An empty or missing value
-  // falls back to the constant above, so the portal is never left unlocked.
-  window.setWeddingPartyPassword = saved => {
-    const next = (saved || '').trim() || WP_PASSWORD;
-    if(norm(next) === norm(activePassword)) return;
-    activePassword = next;
+  // Called once site links load from Firestore with the saved fingerprint
+  // (or, for links saved before fingerprints, the old plain password, which
+  // is fingerprinted here). Missing values fall back to the default above,
+  // so the portal is never left unlocked.
+  window.setWeddingPartyPassword = async (savedHash, savedPlain) => {
+    let next = (savedHash || '').trim().toLowerCase();
+    if(!/^[0-9a-f]{64}$/.test(next)){
+      next = WP_DEFAULT_HASH;
+      if((savedPlain || '').trim()){
+        try { next = await window.wpPasswordHash(savedPlain); } catch(e){}
+      }
+    }
+    if(next === activeHash) return;
+    activeHash = next;
     // Someone already inside on the old password keeps their session; anyone
     // still at the gate is now checked against the new one.
     if(portal.classList.contains('open') && !content.classList.contains('on') && remembered()){
@@ -6556,7 +6574,7 @@ html.seal-on .seal-splash::after{
     if(data['hotel-1-url']){ const b=document.getElementById('hotel-1-btn'); if(b){b.href=data['hotel-1-url'];b.target='_blank';}}
     if(data['hotel-2-url']){ const b=document.getElementById('hotel-2-btn'); if(b){b.href=data['hotel-2-url'];b.target='_blank';}}
     // Party portal password — a saved one overrides the built-in default
-    if(window.setWeddingPartyPassword) window.setWeddingPartyPassword(data['wp-password']);
+    if(window.setWeddingPartyPassword) window.setWeddingPartyPassword(data['wp-password-hash'], data['wp-password']);
     // Party portal group chat — hidden until a link is set
     const chat = document.getElementById('wp-chat-btn');
     if(chat){
@@ -6583,7 +6601,11 @@ html.seal-on .seal-splash::after{
     if(savedLinks['hotel-1-url'])  document.getElementById('lf-hotel-1').value = savedLinks['hotel-1-url'];
     if(savedLinks['hotel-2-url'])  document.getElementById('lf-hotel-2').value = savedLinks['hotel-2-url'];
     if(savedLinks['wp-chat-url'])  document.getElementById('lf-wp-chat').value = savedLinks['wp-chat-url'];
-    if(savedLinks['wp-password'])  document.getElementById('lf-wp-pw').value = savedLinks['wp-password'];
+    // The password itself is never shown or kept: type a new one to change it.
+    document.getElementById('lf-wp-pw').value = '';
+    document.getElementById('lf-wp-pw').placeholder = (savedLinks['wp-password-hash'] || savedLinks['wp-password'])
+      ? 'A password is saved. Type a new one to change it'
+      : 'Leave blank to keep the built-in one';
     for(let i=1;i<=3;i++){
       const n=document.getElementById(`lf-reg-${i}-name`), u=document.getElementById(`lf-reg-${i}-url`);
       if(n && savedLinks[`reg-${i}-name`]) n.value = savedLinks[`reg-${i}-name`];
@@ -6600,8 +6622,18 @@ html.seal-on .seal-splash::after{
       'hotel-1-url': document.getElementById('lf-hotel-1').value.trim(),
       'hotel-2-url': document.getElementById('lf-hotel-2').value.trim(),
       'wp-chat-url': document.getElementById('lf-wp-chat').value.trim(),
-      'wp-password': document.getElementById('lf-wp-pw').value.trim(),
     };
+    // Save only a fingerprint of the portal password. A blank box keeps the
+    // current one, and an older plain-text password is converted on save.
+    const newPw = document.getElementById('lf-wp-pw').value.trim();
+    try {
+      const keepHash = savedLinks['wp-password-hash'] ||
+        (savedLinks['wp-password'] ? await window.wpPasswordHash(savedLinks['wp-password']) : '');
+      const h = newPw ? await window.wpPasswordHash(newPw) : keepHash;
+      if(h) data['wp-password-hash'] = h;
+    } catch(e){
+      setStatus('Links save failed'); btn.textContent = 'Save Links'; btn.disabled = false; return;
+    }
     for(let i=1;i<=3;i++){
       data[`reg-${i}-name`] = document.getElementById(`lf-reg-${i}-name`).value.trim();
       data[`reg-${i}-url`]  = document.getElementById(`lf-reg-${i}-url`).value.trim();

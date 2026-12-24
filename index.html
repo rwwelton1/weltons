@@ -6881,11 +6881,12 @@ html.seal-on .seal-splash::after{
   .st-viewzoom{display:inline-flex;align-items:center;gap:4px}
   .st-viewzoom .st-btn{padding:6px 10px;font-size:.84rem;line-height:1}
   .st-viewzoom output{min-width:3em;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
-  .st-room{position:relative;width:100%;min-width:640px;aspect-ratio:7/5;
+  .st-room{position:relative;width:100%;min-width:640px;aspect-ratio:7/5;container-type:inline-size;
     background-image:linear-gradient(rgba(40,35,31,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(40,35,31,.05) 1px,transparent 1px);background-size:5% 7%}
   .st-rt,.st-mk{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .st-rt svg{display:block;width:100%;height:auto;overflow:visible}
-  .st-rt .st-rrot{position:relative;transform-origin:50% 50%}
+  .st-rt .st-rrot{position:relative;transform-origin:50% 50%;width:100%}
+  .st-rt .st-rrot > svg{position:absolute;inset:0;width:100%;height:100%}
   .st-rhandle{position:absolute;left:50%;bottom:100%;width:34px;height:34px;margin:0 0 14px -17px;border-radius:50%;background:var(--rose-ink);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;cursor:grab;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.25)}
   .st-rhandle::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:14px;margin-left:-1px;background:var(--rose-ink)}
@@ -6896,8 +6897,8 @@ html.seal-on .seal-splash::after{
   .st-roomtool .st-rgroup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
   .st-rt .st-ttop{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
   /* Seats in the room layout: initials on each chair, the name on hover or tap */
-  .st-rseat{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;box-sizing:border-box;
-    background:var(--ivory);border:1.5px solid var(--ink-soft);cursor:pointer;touch-action:none;container-type:size;
+  .st-rseat{position:absolute;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;
+    background:var(--ivory);border:1.5px solid var(--ink-soft);cursor:pointer;touch-action:none;
     -webkit-tap-highlight-color:transparent;outline:none;z-index:1}
   .st-rseat.full{background:#968D84;border-color:#7A726A;cursor:grab}
   .st-rseat.sb{background:#C4897C;border-color:#A06A5E}
@@ -6908,7 +6909,7 @@ html.seal-on .seal-splash::after{
   .st-rseat.drag-over{border:2.5px solid var(--rose-ink);background:rgba(156,111,96,.25);z-index:4}
   .st-rseat:focus-visible{box-shadow:0 0 0 3px rgba(156,111,96,.5)}
   .st-rseat .st-rup{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-  .st-rseat .st-rini{font-family:var(--sans);font-weight:600;font-size:6px;font-size:36cqh;letter-spacing:0;color:#fff;line-height:1;pointer-events:none;white-space:nowrap}
+  .st-rseat .st-rini{font-family:var(--sans);font-weight:600;font-size:6px;font-size:calc(100cqw * var(--chairk, .011));letter-spacing:0;color:#fff;line-height:1;pointer-events:none;white-space:nowrap}
   .st-rtip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--ivory);
     font-family:var(--sans);font-size:12px;line-height:1.3;white-space:nowrap;padding:5px 9px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none;z-index:6}
   .st-rtip small{display:block;font-size:10px;opacity:.75}
@@ -7695,13 +7696,13 @@ html.seal-on .seal-splash::after{
       const sub = n ? `${t.name}, seat ${i + 1}${!gu ? ' · not on the guest list' : gu.rsvp === 'no' ? ' · said no' : ''}` : 'Tap a guest to seat them here';
       return `<div class="${cls.join(' ')}" data-table="${t.id}" data-seat="${i}" ${n ? `data-drag-key="${esc(k)}"` : ''} tabindex="0" role="button"
         aria-label="${esc(n ? `${n}, ${t.name} seat ${i + 1}` : `${t.name} seat ${i + 1}, open`)}"
-        style="left:${((s.x - bx.x) / bx.w * 100).toFixed(2)}%;top:${((s.y - bx.y) / bx.h * 100).toFixed(2)}%;width:${(2 * SEAT_R / bx.w * 100).toFixed(2)}%">
+        style="left:${((s.x - bx.x) / bx.w * 100).toFixed(2)}%;top:${((s.y - bx.y) / bx.h * 100).toFixed(2)}%;width:${(2 * SEAT_R / bx.w * 100).toFixed(3)}%;height:${(2 * SEAT_R / bx.h * 100).toFixed(3)}%">
         <span class="st-rup" style="transform:rotate(${-rot}deg)">${n ? `<span class="st-rini">${esc(initialsOf(n))}</span>` : ''}<span class="st-rtip">${esc(n || `Seat ${i + 1}`)}<small>${esc(sub)}</small></span></span></div>`;
     }).join('');
     const on = roomSel && roomSel.table === t.id;
     return `<div class="st-rt ${on ? 'on' : ''}" data-table="${t.id}" tabindex="0" role="button" aria-label="${esc(`${t.name}, ${filled} of ${t.seats} seats filled`)}"
       style="left:${p.x}%;top:${p.y}%;width:${(bx.w / ROOM_W * 100 * zoomOf()).toFixed(2)}%">
-      <div class="st-rrot" style="transform:rotate(${t.rot || 0}deg)">
+      <div class="st-rrot" style="transform:rotate(${t.rot || 0}deg);aspect-ratio:${bx.w.toFixed(1)}/${bx.h.toFixed(1)}">
         <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" aria-hidden="true">${topSvg(g, 'st-ttop')}</svg>
         ${dots}
         ${on ? '<span class="st-rhandle" title="Drag to turn the table" aria-hidden="true">↻</span>' : ''}
@@ -7712,6 +7713,8 @@ html.seal-on .seal-splash::after{
     const c = chart(); const room = $('st-room');
     const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : null;
     const z = zoomOf();
+    // Initials are about a third of a chair's width: chair width as a share of the room, times 0.34
+    room.style.setProperty('--chairk', (2 * SEAT_R / ROOM_W * z * 0.34).toFixed(5));
     room.style.setProperty('--rzf', (Math.max(0.6, Math.min(1.2, z)) * Math.min(viewZoom, 2)).toFixed(2));
     room.style.width = (viewZoom * 100) + '%';
     room.style.minWidth = (640 * viewZoom) + 'px';

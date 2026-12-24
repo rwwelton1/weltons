@@ -6788,6 +6788,19 @@ html.seal-on .seal-splash::after{
   .st-chip{display:flex;align-items:center;gap:6px;background:var(--ivory);border:1px solid var(--line);border-radius:18px;padding:6px 10px;margin:0 0 5px;font-size:.82rem;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .st-chip.st-sel{background:var(--rose-ink);border-color:var(--rose-ink);color:#fff}
   .st-chip .st-where{margin-left:auto;font-size:.66rem;color:var(--ink-soft);white-space:nowrap}
+  .st-chip-x{flex:none;margin:-4px -6px -4px 2px;width:28px;height:28px;border:none;border-radius:50%;background:none;color:var(--ink-soft);font-size:.95rem;line-height:1;cursor:pointer}
+  .st-chip:not(:has(.st-where)) .st-chip-x{margin-left:auto}
+  .st-chip-x:hover{background:rgba(168,84,84,.12);color:var(--rose-ink)}
+  .st-chip.st-sel .st-chip-x{color:rgba(255,255,255,.85)}
+  .st-skipped{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+  .st-skipped summary{font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sage-deep);cursor:pointer;list-style:none;padding:4px 0}
+  .st-skipped summary::-webkit-details-marker{display:none}
+  .st-skipped summary::before{content:'▸ '}
+  .st-skipped[open] summary::before{content:'▾ '}
+  .st-skipped p{font-size:.72rem;color:var(--ink-soft);margin:4px 0 8px;line-height:1.4}
+  .st-skip-row{display:flex;align-items:center;gap:8px;padding:6px 4px;font-size:.82rem;color:var(--ink-soft);border-bottom:1px dashed var(--line)}
+  .st-skip-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:line-through;text-decoration-color:rgba(40,35,31,.3)}
+  .st-skip-row .st-btn{padding:5px 10px;font-size:.66rem}
   .st-chip.st-sel .st-where{color:rgba(255,255,255,.8)}
   .st-tag{font-size:.56rem;letter-spacing:.08em;text-transform:uppercase;border-radius:3px;padding:1px 4px;background:var(--line);color:var(--ink-soft);white-space:nowrap}
   .st-tag.bride{background:rgba(156,111,96,.18);color:var(--rose-ink)}
@@ -6886,7 +6899,9 @@ html.seal-on .seal-splash::after{
   .st-rseat{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;box-sizing:border-box;
     background:var(--ivory);border:1.5px solid var(--ink-soft);cursor:pointer;touch-action:none;container-type:size;
     -webkit-tap-highlight-color:transparent;outline:none;z-index:1}
-  .st-rseat.full{background:var(--sage);border-color:var(--sage-deep);cursor:grab}
+  .st-rseat.full{background:#968D84;border-color:#7A726A;cursor:grab}
+  .st-rseat.sb{background:#C4897C;border-color:#A06A5E}
+  .st-rseat.sg{background:var(--sage);border-color:var(--sage-deep)}
   .st-rseat.warn{border:2px dashed var(--rose-ink)}
   .st-rseat.st-hit{box-shadow:0 0 0 3px #D8B64A}
   .st-rseat.st-sel,.st-rseat.st-pick{background:var(--rose-ink);border-color:var(--rose-ink);z-index:4}
@@ -7073,6 +7088,7 @@ html.seal-on .seal-splash::after{
   <span id="st-selbar-text"></span>
   <span>
     <button type="button" id="st-selbar-unseat">Move to not seated</button>
+    <button type="button" id="st-selbar-skip">Don't seat</button>
     <button type="button" id="st-selbar-cancel">Done</button>
   </span>
 </div>
@@ -7101,6 +7117,7 @@ html.seal-on .seal-splash::after{
   let view = 'seats';         // 'seats' (table cards) | 'room' (floor plan)
   let roomSel = null;         // { table:id } | { mark:id } picked in the room view
   const openLists = new Set(); // tables whose seat list is expanded
+  let skippedOpen = false;     // the "Not seating" list under the guests
   const SHAPES = { round:'Round', long:'Long', square:'Square', head:'Head table' };
   const normShape = v => SHAPES[v] ? v : 'round';
   const ROOM_W = 1400, ROOM_H = 1000; // room plan units (7:5)
@@ -7186,7 +7203,8 @@ html.seal-on .seal-splash::after{
     });
     const marks = (data && Array.isArray(data.marks) ? data.marks : [])
       .filter(m => m && m.text).map(m => ({ id: String(m.id || uid()), text: String(m.text).slice(0, 40), x: num(m.x) ?? 50, y: num(m.y) ?? 50 }));
-    return { tables, marks, roomScale: clampZoom(num(data && data.roomScale) ?? 1), filter: (data && data.filter) || def.defaultFilter,
+    const excluded = Array.isArray(data && data.excluded) ? [...new Set(data.excluded.map(String).filter(Boolean))] : [];
+    return { tables, marks, excluded, roomScale: clampZoom(num(data && data.roomScale) ?? 1), filter: (data && data.filter) || def.defaultFilter,
              invited: Array.isArray(data && data.invited) ? data.invited.map(String) : [] };
   }
 
@@ -7260,6 +7278,24 @@ html.seal-on .seal-splash::after{
   }
   const tableById = id => chart().tables.find(t => t.id === id);
   const nameFor = key => (guestByKey.get(key) || {}).name || key;
+  // People left out of this event's seating (a photographer, someone not expected to make it).
+  // They stay on the guest list with their RSVP as it is, and can be brought back any time.
+  const isSkipped = key => (chart().excluded || []).some(n => keyOf(n) === key);
+  function skipGuests(keys){
+    const c = chart(); c.excluded = c.excluded || [];
+    const names = [];
+    keys.forEach(k => {
+      if(isSkipped(k)) return;
+      const src = locate(k); if(src) src.t.guests[src.i] = '';
+      const n = nameFor(k); c.excluded.push(n); names.push(n);
+    });
+    if(names.length) changed(names.length === 1 ? `${names[0]} won't be seated. Bring them back from “Not seating” at the bottom of the list.` : `${names.length} people won't be seated.`);
+  }
+  function unskipGuest(key){
+    const c = chart(); const before = (c.excluded || []).length;
+    c.excluded = (c.excluded || []).filter(n => keyOf(n) !== key);
+    if(c.excluded.length !== before) changed(`${nameFor(key)} is back on the list to seat.`);
+  }
 
   // Put a guest in a seat. An occupied seat swaps: the person sitting there moves to
   // the guest's old seat, or back to "not seated" if the guest wasn't seated.
@@ -7267,6 +7303,7 @@ html.seal-on .seal-splash::after{
     const t = tableById(tableId); if(!t) return;
     const src = locate(key);
     if(src && src.t === t && src.i === seat) return;
+    if(isSkipped(key)) chart().excluded = chart().excluded.filter(n => keyOf(n) !== key);
     const occupant = t.guests[seat];
     const name = src ? src.t.guests[src.i] : nameFor(key);
     t.guests[seat] = name;
@@ -7292,7 +7329,7 @@ html.seal-on .seal-splash::after{
   // starting at the given seat when there is one.
   function seatGroup(group, tableId, startSeat){
     const t = tableById(tableId); if(!t) return;
-    const members = groupMembers(group).filter(g => !locate(g.key) && passesFilter(g, chart().filter));
+    const members = groupMembers(group).filter(g => !locate(g.key) && !isSkipped(g.key) && passesFilter(g, chart().filter));
     if(!members.length){ flash('Everyone in that group is already seated.'); return; }
     const order = [];
     for(let k = 0; k < t.seats; k++){ const i = ((startSeat || 0) + k) % t.seats; if(!t.guests[i]) order.push(i); }
@@ -7304,7 +7341,7 @@ html.seal-on .seal-splash::after{
   function autofill(){
     const c = chart();
     if(!c.tables.length){ flash('Add some tables first.', true); return; }
-    const pool = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key));
+    const pool = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key) && !isSkipped(g.key));
     const groups = []; const seen = new Set();
     pool.forEach(g => { if(!seen.has(g.group)){ seen.add(g.group); groups.push(pool.filter(x => x.group === g.group)); } });
     groups.sort((a, b) => b.length - a.length);
@@ -7385,6 +7422,7 @@ html.seal-on .seal-splash::after{
           }),
           marks: (c.marks || []).map(m => ({ id: m.id, text: m.text, x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 })),
           roomScale: c.roomScale || 1,
+          excluded: c.excluded || [],
           updatedAt: new Date().toISOString()
         });
       }
@@ -7425,7 +7463,7 @@ html.seal-on .seal-splash::after{
   }
   function whereText(key){
     const s = locate(key);
-    return s ? `${s.t.name}, seat ${s.i + 1}` : 'not seated';
+    return s ? `${s.t.name}, seat ${s.i + 1}` : isSkipped(key) ? 'not seating' : 'not seated';
   }
   function rsvpText(g){ return g.rsvp === 'yes' ? 'coming yes' : g.rsvp === 'no' ? 'declined no' : 'no reply'; }
   // Scores a guest against the search words: whole or partial names, initials
@@ -7481,25 +7519,31 @@ html.seal-on .seal-splash::after{
       $('st-pool-count').textContent = hits.length;
       list.innerHTML = hits.length ? hits.map(([g]) => `
         <div class="st-chip ${isSel(g.key) ? 'st-sel' : ''}" data-drag-key="${esc(g.key)}" tabindex="0">
-          ${sideTag(g)}<span>${esc(g.name)}</span><span class="st-where">${esc(whereText(g.key))}</span>
+          ${sideTag(g)}<span>${esc(g.name)}</span><span class="st-where">${esc(whereText(g.key))}</span>${isSkipped(g.key)
+            ? `<button type="button" class="st-chip-x" data-act="unskip" data-key="${esc(g.key)}" title="Bring ${esc(g.name)} back" aria-label="Bring ${esc(g.name)} back">↺</button>` : `<button type="button" class="st-chip-x" data-act="skip" data-key="${esc(g.key)}" title="Don't seat ${esc(g.name)} at this event" aria-label="Don't seat ${esc(g.name)}">⊘</button>`}
         </div>`).join('') : '<div class="st-empty">No one matches that.</div>';
       return;
     }
-    const pool = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key));
+    const pool = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key) && !isSkipped(g.key));
+    const skipped = guests.filter(g => isSkipped(g.key)).sort((a, b) => a.name.localeCompare(b.name));
+    const skippedHtml = skipped.length ? `<details class="st-skipped" ${skippedOpen ? 'open' : ''}><summary>Not seating (${skipped.length})</summary>
+      <p>Left out of this event's seating. They stay on the guest list, and their RSVP doesn't change.</p>
+      ${skipped.map(g => `<div class="st-skip-row"><span>${esc(g.name)}</span><button class="st-btn" data-act="unskip" data-key="${esc(g.key)}">Bring back</button></div>`).join('')}
+    </details>` : '';
     $('st-pool-title').textContent = 'Not seated yet';
     $('st-pool-count').textContent = pool.length;
     if(!guests.length){
       list.innerHTML = '<div class="st-empty">No guests yet. Use “Import guest list” to bring in your spreadsheet.</div>';
       return;
     }
-    if(!pool.length){ list.innerHTML = '<div class="st-empty">Everyone here has a seat.</div>'; return; }
+    if(!pool.length){ list.innerHTML = '<div class="st-empty">Everyone here has a seat.</div>' + skippedHtml; return; }
     const groups = new Map();
     pool.forEach(g => { if(!groups.has(g.group)) groups.set(g.group, []); groups.get(g.group).push(g); });
     const sorted = [...groups.entries()].sort((a, b) => (a[1][0].groupLabel || '').localeCompare(b[1][0].groupLabel || ''));
     list.innerHTML = sorted.map(([gid, members]) => {
       const chips = members.map(g => `
         <div class="st-chip ${isSel(g.key) ? 'st-sel' : ''}" data-drag-key="${esc(g.key)}" tabindex="0">
-          ${sideTag(g)}<span>${esc(g.name)}</span>${g.category ? `<span class="st-where">${esc(g.category)}</span>` : ''}
+          ${sideTag(g)}<span>${esc(g.name)}</span>${g.category ? `<span class="st-where">${esc(g.category)}</span>` : ''}<button type="button" class="st-chip-x" data-act="skip" data-key="${esc(g.key)}" title="Don't seat ${esc(g.name)} at this event" aria-label="Don't seat ${esc(g.name)}">⊘</button>
         </div>`).join('');
       if(members.length < 2) return `<div class="st-group">${chips}</div>`;
       const gsel = selected && selected.group === gid;
@@ -7507,7 +7551,7 @@ html.seal-on .seal-splash::after{
         <div class="st-group-head ${gsel ? 'st-sel' : ''}" data-drag-group="${esc(gid)}" tabindex="0" title="Drag or tap to seat this group together">
           <span>${esc(members[0].groupLabel)}</span><small>${members.length} · seat together</small>
         </div>${chips}</div>`;
-    }).join('');
+    }).join('') + skippedHtml;
   }
   // Seat positions around a table, in drawing units with the table's centre at 0,0.
   // Each seat carries the outward direction (ux, uy), used to place its name label.
@@ -7643,6 +7687,7 @@ html.seal-on .seal-splash::after{
       const cls = ['st-seat', 'st-rseat'];
       if(n){
         cls.push('full');
+        if(gu && gu.side === 'Bride') cls.push('sb'); else if(gu && gu.side === 'Groom') cls.push('sg');
         if(!gu || gu.rsvp === 'no') cls.push('warn');
         if(isSel(k)) cls.push('st-sel');
         if(hits && hits.has(k)) cls.push('st-hit');
@@ -7745,8 +7790,9 @@ html.seal-on .seal-splash::after{
     const c = chart();
     const totalSeats = c.tables.reduce((s, t) => s + t.seats, 0);
     const seated = c.tables.reduce((s, t) => s + t.guests.filter(Boolean).length, 0);
-    const waiting = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key)).length;
-    $('st-stats').innerHTML = `<b>${seated}</b> seated · <b>${waiting}</b> still to seat · <b>${totalSeats - seated}</b> open seats · ${c.tables.length} table${c.tables.length === 1 ? '' : 's'}`;
+    const waiting = guests.filter(g => passesFilter(g, c.filter) && !locate(g.key) && !isSkipped(g.key)).length;
+    const skippedN = guests.filter(g => isSkipped(g.key)).length;
+    $('st-stats').innerHTML = `<b>${seated}</b> seated · <b>${waiting}</b> still to seat · <b>${totalSeats - seated}</b> open seats · ${c.tables.length} table${c.tables.length === 1 ? '' : 's'}${skippedN ? ` · ${skippedN} not seating` : ''}`;
   }
   function renderSelbar(){
     const bar = $('st-selbar');
@@ -7757,14 +7803,19 @@ html.seal-on .seal-splash::after{
       if(!t){ selected = null; bar.classList.remove('visible'); return; }
       text = `Seat ${selected.seat.i + 1} at ${t.name}: tap a guest to put them there.`;
       $('st-selbar-unseat').style.display = 'none';
+      $('st-selbar-skip').style.display = 'none';
     } else if(selected.key){
       const seat = locate(selected.key);
       text = `${nameFor(selected.key)} selected. Tap a seat to place or swap${seat ? '' : ', or a table’s “Seat here”'}.`;
       $('st-selbar-unseat').style.display = seat ? '' : 'none';
+      $('st-selbar-skip').style.display = '';
+      $('st-selbar-skip').textContent = isSkipped(selected.key) ? 'Bring back' : "Don't seat";
     } else {
       const m = groupMembers(selected.group);
       text = `${(m[0] || {}).groupLabel || 'Group'} selected. Tap a table’s “Seat here” or a seat.`;
       $('st-selbar-unseat').style.display = 'none';
+      $('st-selbar-skip').style.display = '';
+      $('st-selbar-skip').textContent = "Don't seat group";
     }
     $('st-selbar-text').textContent = text;
     bar.classList.add('visible');
@@ -7916,6 +7967,8 @@ html.seal-on .seal-splash::after{
         if(!selected || !t) break;
         if(selected.key) placeInTable(selected.key, t.id); else seatGroup(selected.group, t.id);
         selected = null; render(); break;
+      case 'skip': if(isSel(b.dataset.key)) selected = null; skipGuests([b.dataset.key]); break;
+      case 'unskip': unskipGuest(b.dataset.key); break;
       case 'seat-dec': if(t) setSeats(t, t.seats - 1); break;
       case 'seat-inc': if(t) setSeats(t, t.seats + 1); break;
       case 'room-turn': {
@@ -7985,7 +8038,9 @@ html.seal-on .seal-splash::after{
   });
   // Keep a table's seat list open or closed across redraws (toggle doesn't bubble)
   body.addEventListener('toggle', e => {
-    const d = e.target; if(!d.classList || !d.classList.contains('st-list')) return;
+    const d = e.target; if(!d.classList) return;
+    if(d.classList.contains('st-skipped')){ skippedOpen = d.open; return; }
+    if(!d.classList.contains('st-list')) return;
     if(d.open) openLists.add(d.dataset.table); else openLists.delete(d.dataset.table);
   }, true);
 
@@ -8151,6 +8206,13 @@ html.seal-on .seal-splash::after{
   });
   $('st-selbar-cancel').addEventListener('click', () => { selected = null; render(); });
   $('st-selbar-unseat').addEventListener('click', () => { if(selected && selected.key) unseat(selected.key); selected = null; render(); });
+  $('st-selbar-skip').addEventListener('click', () => {
+    if(!selected) return;
+    const sel = selected; selected = null;
+    if(sel.key){ if(isSkipped(sel.key)) unskipGuest(sel.key); else skipGuests([sel.key]); }
+    else if(sel.group) skipGuests(groupMembers(sel.group).filter(g => !isSkipped(g.key)).map(g => g.key));
+    render();
+  });
 
   // ---------------------------------------------------------------- export / print
   function rowsForExport(){

@@ -6862,7 +6862,12 @@ html.seal-on .seal-splash::after{
   .st-roombar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;font-size:.76rem;color:var(--ink-soft)}
   .st-roombar select{padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:.8rem;background:var(--ivory);color:var(--ink)}
   .st-roombar .st-hint{flex:1;min-width:180px}
-  .st-roomscroll{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--shell)}
+  .st-roomscroll{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--shell);touch-action:pan-x pan-y;position:relative;max-height:75vh}
+  .st-roomscroll.panning{cursor:grabbing}
+  .st-roomscroll.panning *{cursor:grabbing}
+  .st-viewzoom{display:inline-flex;align-items:center;gap:4px}
+  .st-viewzoom .st-btn{padding:6px 10px;font-size:.84rem;line-height:1}
+  .st-viewzoom output{min-width:3em;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
   .st-room{position:relative;width:100%;min-width:640px;aspect-ratio:7/5;
     background-image:linear-gradient(rgba(40,35,31,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(40,35,31,.05) 1px,transparent 1px);background-size:5% 7%}
   .st-rt,.st-mk{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -6881,17 +6886,14 @@ html.seal-on .seal-splash::after{
   .st-rseat{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;box-sizing:border-box;
     background:var(--ivory);border:1.5px solid var(--ink-soft);cursor:pointer;touch-action:none;container-type:size;
     -webkit-tap-highlight-color:transparent;outline:none;z-index:1}
-  .st-rseat.full{background:#E4E8DC;border-color:var(--sage);cursor:grab}
-  .st-rseat.sb{background:#F1E1DB;border-color:#C9A397}
-  .st-rseat.sg{background:#E1E7D9;border-color:#8E9C7E}
+  .st-rseat.full{background:var(--sage);border-color:var(--sage-deep);cursor:grab}
   .st-rseat.warn{border:2px dashed var(--rose-ink)}
   .st-rseat.st-hit{box-shadow:0 0 0 3px #D8B64A}
   .st-rseat.st-sel,.st-rseat.st-pick{background:var(--rose-ink);border-color:var(--rose-ink);z-index:4}
   .st-rseat.drag-over{border:2.5px solid var(--rose-ink);background:rgba(156,111,96,.25);z-index:4}
   .st-rseat:focus-visible{box-shadow:0 0 0 3px rgba(156,111,96,.5)}
   .st-rseat .st-rup{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-  .st-rseat .st-rini{font-family:var(--sans);font-weight:600;font-size:7px;font-size:42cqh;letter-spacing:.02em;color:var(--ink);line-height:1;pointer-events:none}
-  .st-rseat.st-sel .st-rini{color:#fff}
+  .st-rseat .st-rini{font-family:var(--sans);font-weight:600;font-size:6px;font-size:36cqh;letter-spacing:0;color:#fff;line-height:1;pointer-events:none;white-space:nowrap}
   .st-rtip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--ivory);
     font-family:var(--sans);font-size:12px;line-height:1.3;white-space:nowrap;padding:5px 9px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none;z-index:6}
   .st-rtip small{display:block;font-size:10px;opacity:.75}
@@ -7013,11 +7015,17 @@ html.seal-on .seal-splash::after{
           <div class="st-tables" id="st-tables"></div>
           <div id="st-roomwrap" hidden>
             <div class="st-roombar">
-              <span class="st-hint">Drag tables to arrange the room. Tap a table, then drag its round handle or use the Turn controls to rotate it. Point at or tap a chair to see who's there, then tap another chair to swap them, or drag guests onto chairs.</span>
-              <span class="st-zoom" role="group" aria-label="Zoom">Zoom
-                <button type="button" class="st-btn" data-act="room-zoom" data-z="-1" aria-label="Zoom out to fit more tables">−</button>
+              <span class="st-hint">Drag tables to arrange the room. Tap a table, then drag its round handle or use the Turn controls to rotate it. Point at or tap a chair to see who's there, then tap another chair to swap them, or drag guests onto chairs. Pinch, or use Zoom in, to look closer at one part of the room, and scroll or drag the empty floor to move around.</span>
+              <span class="st-viewzoom" role="group" aria-label="Zoom in on part of the room">Zoom
+                <button type="button" class="st-btn" data-act="view-zoom" data-z="-1" aria-label="Zoom out">−</button>
+                <output id="st-view-out">100%</output>
+                <button type="button" class="st-btn" data-act="view-zoom" data-z="1" aria-label="Zoom in">+</button>
+                <button type="button" class="st-btn" data-act="view-reset" style="font-size:.72rem">Whole room</button>
+              </span>
+              <span class="st-zoom" role="group" aria-label="Table size">Table size
+                <button type="button" class="st-btn" data-act="room-zoom" data-z="-1" aria-label="Smaller tables, to fit more">−</button>
                 <output id="st-zoom-out">100%</output>
-                <button type="button" class="st-btn" data-act="room-zoom" data-z="1" aria-label="Zoom in">+</button>
+                <button type="button" class="st-btn" data-act="room-zoom" data-z="1" aria-label="Bigger tables">+</button>
                 <button type="button" class="st-btn" data-act="room-fit" style="font-size:.72rem">Fit all</button>
               </span>
               <select id="st-mark-kind" aria-label="Room marker to add">
@@ -7101,6 +7109,9 @@ html.seal-on .seal-splash::after{
   const ZOOM_MIN = 0.25, ZOOM_MAX = 1.5;
   const clampZoom = z => Math.round(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) * 100) / 100;
   const zoomOf = () => chart().roomScale || 1;
+  // Looking closer at part of the room (not saved): 1 shows the whole room
+  const VIEW_MIN = 1, VIEW_MAX = 4;
+  let viewZoom = 1;
   const dirty = new Set();
   let saveTimer = null, saving = false;
 
@@ -7632,7 +7643,6 @@ html.seal-on .seal-splash::after{
       const cls = ['st-seat', 'st-rseat'];
       if(n){
         cls.push('full');
-        if(gu && gu.side === 'Bride') cls.push('sb'); else if(gu && gu.side === 'Groom') cls.push('sg');
         if(!gu || gu.rsvp === 'no') cls.push('warn');
         if(isSel(k)) cls.push('st-sel');
         if(hits && hits.has(k)) cls.push('st-hit');
@@ -7657,7 +7667,10 @@ html.seal-on .seal-splash::after{
     const c = chart(); const room = $('st-room');
     const hits = query.trim() ? new Set(guests.filter(g => score(g, query) > 0).map(g => g.key)) : null;
     const z = zoomOf();
-    room.style.setProperty('--rzf', Math.max(0.6, Math.min(1.2, z)).toFixed(2));
+    room.style.setProperty('--rzf', (Math.max(0.6, Math.min(1.2, z)) * Math.min(viewZoom, 2)).toFixed(2));
+    room.style.width = (viewZoom * 100) + '%';
+    room.style.minWidth = (640 * viewZoom) + 'px';
+    $('st-view-out').textContent = Math.round(viewZoom * 100) + '%';
     room.style.backgroundSize = `${(5 * z).toFixed(2)}% ${(7 * z).toFixed(2)}%`;
     $('st-zoom-out').textContent = Math.round(z * 100) + '%';
     if(roomSel && roomSel.table && !tableById(roomSel.table)) roomSel = null;
@@ -7910,6 +7923,8 @@ html.seal-on .seal-splash::after{
         if(rt){ freezeLayout(); setRot(rt, (rt.rot || 0) + (+b.dataset.deg || 0)); changed(); }
         break;
       }
+      case 'view-zoom': { const sc = $('st-room').parentElement; zoomView(viewZoom * (+b.dataset.z > 0 ? 1.5 : 1 / 1.5), sc.clientWidth / 2, sc.clientHeight / 2); break; }
+      case 'view-reset': zoomView(1, 0, 0); break;
       case 'room-zoom': {
         const c = chart(); const z = zoomOf(); const step = z <= 0.5 ? 0.05 : 0.1;
         const nz = clampZoom(z + (+b.dataset.z || 0) * step);
@@ -8054,6 +8069,59 @@ html.seal-on .seal-splash::after{
     document.addEventListener('pointerup', onUp);
     document.addEventListener('pointercancel', onCancel);
   });
+  // ---- Zooming in on part of the room: buttons, pinch, ctrl/trackpad wheel, and dragging the floor
+  const roomScroll = room.parentElement;
+  // Zooms the room view to nz, keeping the point (fx, fy) of the visible area where it is
+  function zoomView(nz, fx, fy){
+    nz = Math.max(VIEW_MIN, Math.min(VIEW_MAX, nz));
+    if(Math.abs(nz - 1) < 0.04) nz = 1;
+    const ow = room.offsetWidth || 1;
+    const cx = roomScroll.scrollLeft + fx, cy = roomScroll.scrollTop + fy;
+    viewZoom = Math.round(nz * 100) / 100;
+    renderRoom();
+    const k = (room.offsetWidth || ow) / ow;
+    roomScroll.scrollLeft = Math.max(0, cx * k - fx);
+    roomScroll.scrollTop = Math.max(0, cy * k - fy);
+  }
+  roomScroll.addEventListener('wheel', e => {
+    if(!e.ctrlKey && !e.metaKey) return; // a plain wheel scrolls; a trackpad pinch arrives with ctrlKey
+    e.preventDefault();
+    const r = roomScroll.getBoundingClientRect();
+    zoomView(viewZoom * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+  }, { passive:false });
+  let pinch = null;
+  const touchMid = (t, r) => ({ x: (t[0].clientX + t[1].clientX) / 2 - r.left, y: (t[0].clientY + t[1].clientY) / 2 - r.top });
+  const touchDist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+  roomScroll.addEventListener('touchstart', e => {
+    if(e.touches.length !== 2) return;
+    // A second finger turns any drag that had started into a pinch
+    document.dispatchEvent(typeof PointerEvent === 'function' ? new PointerEvent('pointercancel', { bubbles:true }) : new Event('pointercancel', { bubbles:true }));
+    const r = roomScroll.getBoundingClientRect();
+    pinch = { d: touchDist(e.touches), z: viewZoom, mid: touchMid(e.touches, r) };
+    e.preventDefault();
+  }, { passive:false });
+  roomScroll.addEventListener('touchmove', e => {
+    if(!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const r = roomScroll.getBoundingClientRect(); const mid = touchMid(e.touches, r);
+    // move with the fingers, then zoom around them
+    roomScroll.scrollLeft -= mid.x - pinch.mid.x; roomScroll.scrollTop -= mid.y - pinch.mid.y; pinch.mid = mid;
+    zoomView(pinch.z * touchDist(e.touches) / pinch.d, mid.x, mid.y);
+  }, { passive:false });
+  roomScroll.addEventListener('touchend', e => { if(e.touches.length < 2) pinch = null; });
+  roomScroll.addEventListener('touchcancel', () => { pinch = null; });
+  ['gesturestart', 'gesturechange'].forEach(t => roomScroll.addEventListener(t, e => e.preventDefault(), { passive:false }));
+  // With a mouse, dragging the empty floor moves around a zoomed room (fingers scroll it already)
+  room.addEventListener('pointerdown', e => {
+    if(e.pointerType === 'touch' || (e.button !== undefined && e.button !== 0)) return;
+    if(e.target !== room || viewZoom <= 1) return;
+    const sx = e.clientX, sy = e.clientY, sl = roomScroll.scrollLeft, st = roomScroll.scrollTop;
+    roomScroll.classList.add('panning');
+    const mv = ev => { roomScroll.scrollLeft = sl - (ev.clientX - sx); roomScroll.scrollTop = st - (ev.clientY - sy); };
+    const up = () => { roomScroll.classList.remove('panning'); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  });
+
   room.addEventListener('keydown', e => {
     if(e.target.closest('.st-rseat')) return;
     const item = e.target.closest('.st-rt,.st-mk'); if(!item) return;

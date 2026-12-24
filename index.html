@@ -6867,6 +6867,15 @@ html.seal-on .seal-splash::after{
     background-image:linear-gradient(rgba(40,35,31,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(40,35,31,.05) 1px,transparent 1px);background-size:5% 7%}
   .st-rt,.st-mk{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .st-rt svg{display:block;width:100%;height:auto;overflow:visible}
+  .st-rt .st-rrot{position:relative;transform-origin:50% 50%}
+  .st-rhandle{position:absolute;left:50%;bottom:100%;width:34px;height:34px;margin:0 0 14px -17px;border-radius:50%;background:var(--rose-ink);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;cursor:grab;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+  .st-rhandle::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:14px;margin-left:-1px;background:var(--rose-ink)}
+  .st-rt.turning .st-rhandle{cursor:grabbing;transform:scale(1.12)}
+  .st-rangle{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .st-rangle input[type=range]{width:150px;max-width:40vw;accent-color:var(--rose-ink);padding:0;border:none;background:none;flex:none}
+  .st-rangle output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+  .st-roomtool .st-rgroup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
   .st-rt .st-ttop{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
   .st-rt .st-rdot{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
   .st-rt .st-rdot.on{fill:var(--sage);stroke:var(--sage)}
@@ -6981,7 +6990,7 @@ html.seal-on .seal-splash::after{
           <div class="st-tables" id="st-tables"></div>
           <div id="st-roomwrap" hidden>
             <div class="st-roombar">
-              <span class="st-hint">Drag tables to arrange the room. Tap one to rotate it or see its seats. You can also drop guests on a table here.</span>
+              <span class="st-hint">Drag tables to arrange the room. Tap a table, then drag its round handle or use the Turn controls to rotate it. You can also drop guests on a table here.</span>
               <select id="st-mark-kind" aria-label="Room marker to add">
                 <option>Dance floor</option><option>Bar</option><option>DJ</option><option>Head table</option><option>Cake</option><option>Gifts</option><option>Entrance</option><option>Photo booth</option><option value="">Something else…</option>
               </select>
@@ -7565,6 +7574,15 @@ html.seal-on .seal-splash::after{
   function freezeLayout(){
     chart().tables.forEach(t => { if(num(t.x) === undefined || num(t.y) === undefined){ const p = posOf(t); t.x = p.x; t.y = p.y; } });
   }
+  // Angles are kept as whole degrees from 0 to 359
+  function setRot(t, deg){ t.rot = ((Math.round(deg) % 360) + 360) % 360; }
+  // Shows a new angle on the table and in the toolbar without redrawing the room
+  function previewRot(t){
+    const el = document.querySelector(`#st-room .st-rt[data-table="${t.id}"] .st-rrot`);
+    if(el) el.style.transform = `rotate(${t.rot || 0}deg)`;
+    const out = $('st-rangle-out'); if(out) out.textContent = `${t.rot || 0}°`;
+    const rng = document.querySelector('#st-roomtool [data-act="room-angle"]'); if(rng && document.activeElement !== rng) rng.value = t.rot || 0;
+  }
   function roomTableHtml(t, hits){
     const g = geom(t), bx = geomBox(g, false), p = posOf(t);
     const filled = t.guests.filter(Boolean).length;
@@ -7575,7 +7593,10 @@ html.seal-on .seal-splash::after{
     const on = roomSel && roomSel.table === t.id;
     return `<div class="st-rt ${on ? 'on' : ''}" data-table="${t.id}" tabindex="0" role="button" aria-label="${esc(`${t.name}, ${filled} of ${t.seats} seats filled`)}"
       style="left:${p.x}%;top:${p.y}%;width:${(bx.w / ROOM_W * 100).toFixed(2)}%">
-      <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" style="transform:rotate(${t.rot || 0}deg)" aria-hidden="true">${topSvg(g, 'st-ttop')}${dots}</svg>
+      <div class="st-rrot" style="transform:rotate(${t.rot || 0}deg)">
+        <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" aria-hidden="true">${topSvg(g, 'st-ttop')}${dots}</svg>
+        ${on ? '<span class="st-rhandle" title="Drag to turn the table" aria-hidden="true">↻</span>' : ''}
+      </div>
       <span class="st-rname">${esc(t.name)}<small>${filled}/${t.seats}</small></span></div>`;
   }
   function renderRoom(){
@@ -7589,11 +7610,19 @@ html.seal-on .seal-splash::after{
     const tool = $('st-roomtool');
     if(roomSel && roomSel.table){
       const t = tableById(roomSel.table);
-      tool.innerHTML = `<input value="${esc(t.name)}" data-act="room-rename" aria-label="Table name">
+      const rot = Math.round(t.rot || 0);
+      tool.innerHTML = `<div class="st-rgroup"><input value="${esc(t.name)}" data-act="room-rename" aria-label="Table name">
         <span>${t.guests.filter(Boolean).length}/${t.seats} seated</span>
-        <button class="st-btn" data-act="room-rotate">Rotate</button>
         <button class="st-btn" data-act="room-open">See seats</button>
-        <button class="st-btn" data-act="room-done">Done</button>`;
+        <button class="st-btn" data-act="room-done">Done</button></div>
+        <div class="st-rgroup st-rangle">Turn
+          <button class="st-btn" data-act="room-turn" data-deg="-15" aria-label="Turn left 15 degrees">↺ 15°</button>
+          <input type="range" min="0" max="355" step="5" value="${((rot % 360) + 360) % 360}" data-act="room-angle" aria-label="Table angle">
+          <button class="st-btn" data-act="room-turn" data-deg="15" aria-label="Turn right 15 degrees">↻ 15°</button>
+          <output id="st-rangle-out">${((rot % 360) + 360) % 360}°</output>
+          <button class="st-btn" data-act="room-turn" data-deg="90">90°</button>
+          <button class="st-btn" data-act="room-straight">Straighten</button>
+        </div>`;
     } else if(roomSel && roomSel.mark){
       const m = c.marks.find(x => x.id === roomSel.mark);
       tool.innerHTML = `<input value="${esc(m.text)}" maxlength="40" data-act="mark-rename" aria-label="Marker text">
@@ -7818,9 +7847,14 @@ html.seal-on .seal-splash::after{
         selected = null; render(); break;
       case 'seat-dec': if(t) setSeats(t, t.seats - 1); break;
       case 'seat-inc': if(t) setSeats(t, t.seats + 1); break;
-      case 'room-rotate': {
+      case 'room-turn': {
         const rt = roomSel && tableById(roomSel.table);
-        if(rt){ freezeLayout(); rt.rot = ((rt.rot || 0) + 45) % 180; changed(); }
+        if(rt){ freezeLayout(); setRot(rt, (rt.rot || 0) + (+b.dataset.deg || 0)); changed(); }
+        break;
+      }
+      case 'room-straight': {
+        const rt = roomSel && tableById(roomSel.table);
+        if(rt && rt.rot){ setRot(rt, 0); changed(); }
         break;
       }
       case 'room-open': {
@@ -7849,11 +7883,18 @@ html.seal-on .seal-splash::after{
     if(el.dataset.act === 'rename' && t){ t.name = el.value.trim() || t.name; changed(); }
     else if(el.dataset.act === 'seats' && t){ setSeats(t, el.value); }
     else if(el.dataset.act === 'shape' && t){ t.shape = normShape(el.value); changed(); }
+    else if(el.dataset.act === 'room-angle'){ const rt = roomSel && tableById(roomSel.table); if(rt){ freezeLayout(); setRot(rt, +el.value); changed(); } }
     else if(el.dataset.act === 'room-rename'){ const rt = roomSel && tableById(roomSel.table); if(rt){ rt.name = el.value.trim() || rt.name; changed(); } }
     else if(el.dataset.act === 'mark-rename'){ const m = roomSel && chart().marks.find(x => x.id === roomSel.mark); if(m){ m.text = el.value.trim().slice(0, 40) || m.text; changed(); } }
     else if(el.id === 'st-filter'){ chart().filter = el.value; selected = null; changed(); }
   });
   $('st-search').addEventListener('input', e => { query = e.target.value; renderPool(); renderTables(); if(view === 'room') renderRoom(); });
+  // The angle slider turns the table live and saves when you let go
+  body.addEventListener('input', e => {
+    if(e.target.dataset.act !== 'room-angle') return;
+    const t = roomSel && tableById(roomSel.table); if(!t) return;
+    setRot(t, +e.target.value); previewRot(t);
+  });
   // Keep a table's seat list open or closed across redraws (toggle doesn't bubble)
   body.addEventListener('toggle', e => {
     const d = e.target; if(!d.classList || !d.classList.contains('st-list')) return;
@@ -7872,6 +7913,34 @@ html.seal-on .seal-splash::after{
   const room = $('st-room');
   room.addEventListener('pointerdown', e => {
     if(e.button !== undefined && e.button !== 0) return;
+    const handle = e.target.closest('.st-rhandle');
+    if(handle){
+      // Turn the table by dragging the handle around its centre
+      e.preventDefault(); e.stopPropagation();
+      const item = handle.closest('.st-rt'); const t = item && tableById(item.dataset.table); if(!t) return;
+      const box = item.querySelector('.st-rrot').getBoundingClientRect();
+      const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+      const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
+      const startRot = t.rot || 0;
+      freezeLayout(); item.classList.add('turning');
+      const onMove = ev => {
+        let a = startRot + Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI - startAngle;
+        a = Math.round(a / 5) * 5;
+        const near = Math.round(a / 45) * 45; if(Math.abs(a - near) <= 5) a = near; // settles on straight and 45° angles
+        setRot(t, a); previewRot(t);
+      };
+      const onUp = () => {
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        item.classList.remove('turning');
+        changed();
+      };
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+      return;
+    }
     const item = e.target.closest('.st-rt,.st-mk'); if(!item) return;
     e.preventDefault();
     const isTable = item.classList.contains('st-rt');
@@ -7914,6 +7983,12 @@ html.seal-on .seal-splash::after{
   room.addEventListener('keydown', e => {
     const item = e.target.closest('.st-rt,.st-mk'); if(!item) return;
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); roomSel = item.dataset.table ? { table: item.dataset.table } : { mark: item.dataset.mark }; renderRoom(); return; }
+    if((e.key === '[' || e.key === ']') && item.dataset.table){
+      e.preventDefault();
+      const t = tableById(item.dataset.table); freezeLayout(); setRot(t, (t.rot || 0) + (e.key === ']' ? 15 : -15)); changed();
+      const again = room.querySelector(`.st-rt[data-table="${t.id}"]`); if(again) again.focus();
+      return;
+    }
     const d = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[e.key]; if(!d) return;
     e.preventDefault();
     const isTable = !!item.dataset.table;

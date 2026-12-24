@@ -9565,5 +9565,54 @@ html{font-variant-ligatures:none;font-feature-settings:"liga" 0,"dlig" 0,"calt" 
 #travel .shuttle-save{max-width:640px}
 #schedule .shuttle-save{max-width:760px}
 </style>
+<style>
+/* Schedule: an address typed after the venue ("Venue - address") shows on its
+   own smaller line. Display only: the saved text is unchanged. */
+.sched-body .place.place-split{display:none}
+.sched-body .place-view .pv-addr{display:block;font-size:.82em;opacity:.82;margin-top:2px}
+body.admin-mode .sched-body .place-view{display:none}
+body.admin-mode .sched-body .place.place-split{display:block}
+</style>
+<script>
+(function(){
+  const list = document.getElementById('schedList');
+  if(!list) return;
+  const SEP = /\s+[-\u2013\u2014]\s+/;   // " - ", " – " or " — " between venue and address
+  let busy = false;
+  function render(){
+    if(busy) return;
+    busy = true;
+    list.querySelectorAll('.place-view').forEach(v => v.remove());
+    list.querySelectorAll('.sched-body .place').forEach(el => {
+      el.classList.remove('place-split');
+      if(document.body.classList.contains('admin-mode')) return;
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const m = text.match(SEP);
+      if(!m) return;
+      const venue = text.slice(0, m.index).trim();
+      const addr  = text.slice(m.index + m[0].length).trim();
+      if(!venue || !addr) return;
+      const view = document.createElement('p');
+      view.className = 'place place-view';
+      const v = document.createElement('span'); v.className = 'pv-venue'; v.textContent = venue;
+      const a = document.createElement('span'); a.className = 'pv-addr';  a.textContent = addr;
+      view.append(v, a);
+      el.classList.add('place-split');
+      el.after(view);
+    });
+    busy = false;
+  }
+  document.addEventListener('sitecontent:loaded', () => setTimeout(render, 0));
+  new MutationObserver(muts => {
+    if(busy) return;
+    // Ignore the changes render() itself makes (adding and removing its own lines)
+    const own = n => n.classList && n.classList.contains('place-view');
+    if(muts.every(m => m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(own))) return;
+    render();
+  }).observe(list, { childList:true, subtree:true, characterData:true });
+  new MutationObserver(render).observe(document.body, { attributes:true, attributeFilter:['class'] });
+  render();
+})();
+</script>
 </body>
 </html>

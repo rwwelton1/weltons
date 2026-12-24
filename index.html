@@ -6877,9 +6877,28 @@ html.seal-on .seal-splash::after{
   .st-rangle output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
   .st-roomtool .st-rgroup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
   .st-rt .st-ttop{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
-  .st-rt .st-rdot{fill:var(--ivory);stroke:var(--ink-soft);stroke-width:2}
-  .st-rt .st-rdot.on{fill:var(--sage);stroke:var(--sage)}
-  .st-rt .st-rdot.hit{fill:#D8B64A;stroke:#D8B64A}
+  /* Seats in the room layout: initials on each chair, the name on hover or tap */
+  .st-rseat{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;box-sizing:border-box;
+    background:var(--ivory);border:1.5px solid var(--ink-soft);cursor:pointer;touch-action:none;container-type:size;
+    -webkit-tap-highlight-color:transparent;outline:none;z-index:1}
+  .st-rseat.full{background:#E4E8DC;border-color:var(--sage);cursor:grab}
+  .st-rseat.sb{background:#F1E1DB;border-color:#C9A397}
+  .st-rseat.sg{background:#E1E7D9;border-color:#8E9C7E}
+  .st-rseat.warn{border:2px dashed var(--rose-ink)}
+  .st-rseat.st-hit{box-shadow:0 0 0 3px #D8B64A}
+  .st-rseat.st-sel,.st-rseat.st-pick{background:var(--rose-ink);border-color:var(--rose-ink);z-index:4}
+  .st-rseat.drag-over{border:2.5px solid var(--rose-ink);background:rgba(156,111,96,.25);z-index:4}
+  .st-rseat:focus-visible{box-shadow:0 0 0 3px rgba(156,111,96,.5)}
+  .st-rseat .st-rup{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .st-rseat .st-rini{font-family:var(--sans);font-weight:600;font-size:7px;font-size:42cqh;letter-spacing:.02em;color:var(--ink);line-height:1;pointer-events:none}
+  .st-rseat.st-sel .st-rini{color:#fff}
+  .st-rtip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--ivory);
+    font-family:var(--sans);font-size:12px;line-height:1.3;white-space:nowrap;padding:5px 9px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none;z-index:6}
+  .st-rtip small{display:block;font-size:10px;opacity:.75}
+  .st-rseat:hover,.st-rseat:focus-visible{z-index:5}
+  .st-rseat:hover .st-rtip,.st-rseat:focus-visible .st-rtip,.st-rseat.st-sel .st-rtip,.st-rseat.st-pick .st-rtip{display:block}
+  .st-rt.moving .st-rtip{display:none}
+  .st-rt:hover,.st-rt:focus-within,.st-rt:has(.st-sel),.st-rt:has(.st-pick){z-index:6}
   .st-room{--rzf:1}
   .st-rt .st-rname{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-family:var(--serif);font-style:italic;font-size:calc(.74rem * var(--rzf));color:var(--rose-ink);line-height:1.1;white-space:nowrap;pointer-events:none}
   .st-rt .st-rname small{display:block;font-family:var(--sans);font-style:normal;font-size:calc(.6rem * var(--rzf));color:var(--ink-soft)}
@@ -6994,7 +7013,7 @@ html.seal-on .seal-splash::after{
           <div class="st-tables" id="st-tables"></div>
           <div id="st-roomwrap" hidden>
             <div class="st-roombar">
-              <span class="st-hint">Drag tables to arrange the room. Tap a table, then drag its round handle or use the Turn controls to rotate it. You can also drop guests on a table here.</span>
+              <span class="st-hint">Drag tables to arrange the room. Tap a table, then drag its round handle or use the Turn controls to rotate it. Point at or tap a chair to see who's there, then tap another chair to swap them, or drag guests onto chairs.</span>
               <span class="st-zoom" role="group" aria-label="Zoom">Zoom
                 <button type="button" class="st-btn" data-act="room-zoom" data-z="-1" aria-label="Zoom out to fit more tables">−</button>
                 <output id="st-zoom-out">100%</output>
@@ -7594,22 +7613,42 @@ html.seal-on .seal-splash::after{
   // Shows a new angle on the table and in the toolbar without redrawing the room
   function previewRot(t){
     const el = document.querySelector(`#st-room .st-rt[data-table="${t.id}"] .st-rrot`);
-    if(el) el.style.transform = `rotate(${t.rot || 0}deg)`;
+    if(el){
+      el.style.transform = `rotate(${t.rot || 0}deg)`;
+      el.querySelectorAll('.st-rup').forEach(u => { u.style.transform = `rotate(${-(t.rot || 0)}deg)`; });
+    }
     const out = $('st-rangle-out'); if(out) out.textContent = `${t.rot || 0}°`;
     const rng = document.querySelector('#st-roomtool [data-act="room-angle"]'); if(rng && document.activeElement !== rng) rng.value = t.rot || 0;
   }
   function roomTableHtml(t, hits){
     const g = geom(t), bx = geomBox(g, false), p = posOf(t);
     const filled = t.guests.filter(Boolean).length;
+    // Each chair is a real seat element, so tapping, dragging and swapping work here as on the table cards.
+    // The chairs turn with the table; their initials and name tip are turned back so they read upright.
+    const rot = t.rot || 0;
+    const picked = selected && selected.seat && selected.seat.t === t.id ? selected.seat.i : -1;
     const dots = g.seats.map((s, i) => {
-      const n = t.guests[i]; const cls = n ? (hits && hits.has(keyOf(n)) ? 'hit' : 'on') : '';
-      return `<circle class="st-rdot ${cls}" cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${SEAT_R - 4}"/>`;
+      const n = t.guests[i]; const k = n ? keyOf(n) : ''; const gu = k ? guestByKey.get(k) : null;
+      const cls = ['st-seat', 'st-rseat'];
+      if(n){
+        cls.push('full');
+        if(gu && gu.side === 'Bride') cls.push('sb'); else if(gu && gu.side === 'Groom') cls.push('sg');
+        if(!gu || gu.rsvp === 'no') cls.push('warn');
+        if(isSel(k)) cls.push('st-sel');
+        if(hits && hits.has(k)) cls.push('st-hit');
+      } else if(i === picked) cls.push('st-pick');
+      const sub = n ? `${t.name}, seat ${i + 1}${!gu ? ' · not on the guest list' : gu.rsvp === 'no' ? ' · said no' : ''}` : 'Tap a guest to seat them here';
+      return `<div class="${cls.join(' ')}" data-table="${t.id}" data-seat="${i}" ${n ? `data-drag-key="${esc(k)}"` : ''} tabindex="0" role="button"
+        aria-label="${esc(n ? `${n}, ${t.name} seat ${i + 1}` : `${t.name} seat ${i + 1}, open`)}"
+        style="left:${((s.x - bx.x) / bx.w * 100).toFixed(2)}%;top:${((s.y - bx.y) / bx.h * 100).toFixed(2)}%;width:${(2 * SEAT_R / bx.w * 100).toFixed(2)}%">
+        <span class="st-rup" style="transform:rotate(${-rot}deg)">${n ? `<span class="st-rini">${esc(initialsOf(n))}</span>` : ''}<span class="st-rtip">${esc(n || `Seat ${i + 1}`)}<small>${esc(sub)}</small></span></span></div>`;
     }).join('');
     const on = roomSel && roomSel.table === t.id;
     return `<div class="st-rt ${on ? 'on' : ''}" data-table="${t.id}" tabindex="0" role="button" aria-label="${esc(`${t.name}, ${filled} of ${t.seats} seats filled`)}"
       style="left:${p.x}%;top:${p.y}%;width:${(bx.w / ROOM_W * 100 * zoomOf()).toFixed(2)}%">
       <div class="st-rrot" style="transform:rotate(${t.rot || 0}deg)">
-        <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" aria-hidden="true">${topSvg(g, 'st-ttop')}${dots}</svg>
+        <svg viewBox="${bx.x.toFixed(1)} ${bx.y.toFixed(1)} ${bx.w.toFixed(1)} ${bx.h.toFixed(1)}" aria-hidden="true">${topSvg(g, 'st-ttop')}</svg>
+        ${dots}
         ${on ? '<span class="st-rhandle" title="Drag to turn the table" aria-hidden="true">↻</span>' : ''}
       </div>
       <span class="st-rname">${esc(t.name)}<small>${filled}/${t.seats}</small></span></div>`;
@@ -7734,7 +7773,7 @@ html.seal-on .seal-splash::after{
   function revealPool(){ const el = $('st-pool'); if(narrow() && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'start' }); }
   function backToTable(tId){
     if(!narrow()) return;
-    requestAnimationFrame(() => { const el = document.querySelector(`.st-table[data-table="${tId}"]`); if(el && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'center' }); });
+    requestAnimationFrame(() => { const el = document.querySelector(view === 'room' ? `#st-room .st-rt[data-table="${tId}"]` : `.st-table[data-table="${tId}"]`); if(el && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'center' }); });
   }
   function handleTap(el){
     const seatEl = el.closest('.st-seat');
@@ -7947,6 +7986,7 @@ html.seal-on .seal-splash::after{
   const room = $('st-room');
   room.addEventListener('pointerdown', e => {
     if(e.button !== undefined && e.button !== 0) return;
+    if(e.target.closest('.st-rseat')) return; // seats tap, drag and swap like the table cards
     const handle = e.target.closest('.st-rhandle');
     if(handle){
       // Turn the table by dragging the handle around its centre
@@ -8015,6 +8055,7 @@ html.seal-on .seal-splash::after{
     document.addEventListener('pointercancel', onCancel);
   });
   room.addEventListener('keydown', e => {
+    if(e.target.closest('.st-rseat')) return;
     const item = e.target.closest('.st-rt,.st-mk'); if(!item) return;
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); roomSel = item.dataset.table ? { table: item.dataset.table } : { mark: item.dataset.mark }; renderRoom(); return; }
     if((e.key === '[' || e.key === ']') && item.dataset.table){

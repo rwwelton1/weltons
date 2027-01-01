@@ -7826,7 +7826,7 @@ html.seal-on .seal-splash::after{
   function render(){
     if(!loaded) return;
     $('st-title').textContent = CHARTS.find(c => c.id === chartId).label + ' seating';
-    $('st-export').textContent = chartId === 'rehearsal-dinner' ? 'Export spreadsheet' : 'Export CSV';
+    $('st-export').textContent = chartId === 'rehearsal-dinner' ? 'Export text file' : 'Export CSV';
     renderFilter(); renderPool(); renderTables(); renderStats(); renderSelbar(); showNotice();
     document.querySelectorAll('#st-body .st-view').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('st-tables').hidden = view !== 'seats';
@@ -8250,46 +8250,12 @@ html.seal-on .seal-splash::after{
     out.sort((a, b) => { const [af, al] = split(a.name), [bf, bl] = split(b.name); return cmp(af, bf) || cmp(al, bl); });
     return out.map(r => `${r.name} - ${r.table}`);
   }
-  // A one-column .xlsx: each line sits in its own cell in column A with nothing
-  // beside it. (A CSV with one column has no commas, so Numbers reads it as
-  // fixed-width and chops every name into pieces.) Built by hand: a zip with
-  // no compression holding the five files a workbook needs.
-  function oneColumnXlsx(lines){
-    const xml = v => String(v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const rowsXml = lines.map((l, i) =>
-      `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(l)}</t></is></c></row>`).join('');
-    const files = [
-      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
-      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Rehearsal dinner" sheetId="1" r:id="rId1"/></sheets></workbook>'],
-      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
-      ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="40" customWidth="1"/></cols><sheetData>${rowsXml}</sheetData></worksheet>`],
-    ];
-    const enc = new TextEncoder();
-    const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-    const crc32 = b => { let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-    const parts = [], central = []; let offset = 0;
-    const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
-    files.forEach(([name, text]) => {
-      const nb = enc.encode(name), data = enc.encode(text), crc = crc32(data);
-      const common = [...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
-      const local = new Uint8Array([...u32(0x04034b50), ...common, ...nb]);
-      central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...nb]));
-      parts.push(local, data); offset += local.length + data.length;
-    });
-    const cdSize = central.reduce((n, c) => n + c.length, 0);
-    const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), ...u16(0)]);
-    const all = new Uint8Array(offset + cdSize + end.length); let p = 0;
-    [...parts, ...central, end].forEach(b => { all.set(b, p); p += b.length; });
-    return all;
-  }
   $('st-export').addEventListener('click', () => {
     if(chartId === 'rehearsal-dinner'){
-      const bytes = oneColumnXlsx(['Guest - Table', ...rehearsalLines()]);
-      let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+      // A plain text file: one line per guest, nothing else.
       const a = document.createElement('a');
-      a.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + btoa(bin);
-      a.download = 'rehearsal-dinner-tables.xlsx';
+      a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(rehearsalLines().join('\n') + '\n');
+      a.download = 'rehearsal-dinner-tables.txt';
       a.click();
       return;
     }

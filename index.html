@@ -7003,6 +7003,7 @@ html.seal-on .seal-splash::after{
         <div class="st-stats" id="st-stats">Loading…</div>
         <span class="st-status" id="st-status" aria-live="polite"></span>
         <button class="st-btn" id="st-import-open">Import guest list</button>
+        <button class="st-btn" id="st-copy" hidden>Copy as text</button>
         <button class="st-btn" id="st-export">Export CSV</button>
         <button class="st-btn" id="st-print">Print</button>
       </div>
@@ -7827,6 +7828,7 @@ html.seal-on .seal-splash::after{
     if(!loaded) return;
     $('st-title').textContent = CHARTS.find(c => c.id === chartId).label + ' seating';
     $('st-export').textContent = chartId === 'rehearsal-dinner' ? 'Export text file' : 'Export CSV';
+    $('st-copy').hidden = chartId !== 'rehearsal-dinner';
     renderFilter(); renderPool(); renderTables(); renderStats(); renderSelbar(); showNotice();
     document.querySelectorAll('#st-body .st-view').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('st-tables').hidden = view !== 'seats';
@@ -8250,6 +8252,29 @@ html.seal-on .seal-splash::after{
     out.sort((a, b) => { const [af, al] = split(a.name), [bf, bl] = split(b.name); return cmp(af, bf) || cmp(al, bl); });
     return out.map(r => `${r.name} - ${r.table}`);
   }
+  // Copies the rehearsal dinner list ("First Last - 4", one per line) so it can
+  // be pasted anywhere. Falls back to a hidden text box for older browsers.
+  $('st-copy').addEventListener('click', async () => {
+    const text = rehearsalLines().join('\n');
+    if(!text){ flash('There\'s nobody on the rehearsal dinner list to copy yet.', true); return; }
+    const n = text.split('\n').length;
+    const done = () => flash(`Copied ${n} ${n === 1 ? 'guest' : 'guests'}. You can paste the list anywhere.`);
+    try {
+      if(!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(text);
+      done();
+    } catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch(_){}
+      ta.remove();
+      if(ok) done(); else flash('Your browser didn\'t allow copying. Use Export text file instead.', true);
+    }
+  });
   $('st-export').addEventListener('click', () => {
     if(chartId === 'rehearsal-dinner'){
       // A plain text file: one line per guest, nothing else.

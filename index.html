@@ -8253,7 +8253,10 @@ html.seal-on .seal-splash::after{
     const head = ['Table', 'Seat', 'Guest', 'Group', 'Side', 'RSVP'];
     const quote = c => `"${String(c).replace(/"/g, '""')}"`;
     const lines = chartId === 'rehearsal-dinner'
-      ? rehearsalLines().map(l => /[",\n]/.test(l) ? quote(l) : l)
+      // Every line is quoted and ends with a comma so Numbers and Excel see a
+      // comma-separated file and keep each line in one cell (a file with no
+      // commas at all gets read as fixed-width and chopped into pieces).
+      ? ['Guest - Table', ...rehearsalLines()].map(l => quote(l) + ',')
       : [head, ...rowsForExport()].map(r => r.map(quote).join(','));
     const a = document.createElement('a');
     a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(lines.join('\n'));

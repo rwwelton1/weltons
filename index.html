@@ -8226,9 +8226,35 @@ html.seal-on .seal-splash::after{
     }));
     return rows;
   }
+  // The rehearsal dinner export is one line per guest, "First Last - 4", A to Z
+  // by first name then last name. The number comes from the table's name
+  // ("Table 4" gives 4; a table named something else, like "Head table", keeps
+  // its name). Guests on the rehearsal list without a seat yet say "unassigned".
+  function tableLabel(name){
+    const m = String(name || '').match(/(\d+)\s*$/);
+    return m ? m[1] : String(name || '').trim();
+  }
+  function rehearsalLines(){
+    const c = chart(), out = [], seen = new Set();
+    c.tables.forEach(t => t.guests.forEach(n => {
+      if(!n) return;
+      const k = keyOf(n); if(seen.has(k)) return; seen.add(k);
+      out.push({ name: cleanName(n), table: tableLabel(t.name) });
+    }));
+    guests.filter(g => passesFilter(g, c.filter) && !isSkipped(g.key) && !seen.has(g.key)).forEach(g => {
+      seen.add(g.key); out.push({ name: cleanName(g.name), table: 'unassigned' });
+    });
+    const split = n => { const w = n.split(/\s+/); return [w[0] || '', w.slice(1).join(' ')]; };
+    const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+    out.sort((a, b) => { const [af, al] = split(a.name), [bf, bl] = split(b.name); return cmp(af, bf) || cmp(al, bl); });
+    return out.map(r => `${r.name} - ${r.table}`);
+  }
   $('st-export').addEventListener('click', () => {
     const head = ['Table', 'Seat', 'Guest', 'Group', 'Side', 'RSVP'];
-    const lines = [head, ...rowsForExport()].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','));
+    const quote = c => `"${String(c).replace(/"/g, '""')}"`;
+    const lines = chartId === 'rehearsal-dinner'
+      ? rehearsalLines().map(l => /[",\n]/.test(l) ? quote(l) : l)
+      : [head, ...rowsForExport()].map(r => r.map(quote).join(','));
     const a = document.createElement('a');
     a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(lines.join('\n'));
     a.download = `seating-${chartId}.csv`;

@@ -3730,6 +3730,47 @@ html.seal-on .seal-splash::after{
         <p class="wp-lede" data-editable-key="wp-lede">You said yes to standing up there with us, which means you're getting the unglamorous half of the weekend too — early call times, a long day on your feet, and a rehearsal dinner where someone will absolutely cry. Here's everything you need.</p>
       </div>
 
+      <section class="wp-block" id="wp-me-block">
+        <h2 data-editable-key="wp-h-me">Your weekend</h2>
+        <p class="wp-me-intro" data-editable-key="wp-me-intro">Pick your name to see your own call time and to tell us which days you'll be in town.</p>
+        <div class="wp-me-pick">
+          <label for="wpMe" class="sr-only">Your name</label>
+          <select id="wpMe">
+            <option value="">Choose your name</option>
+          </select>
+        </div>
+        <div class="wp-me-card" id="wpMeCard" hidden>
+          <p class="wp-me-name" id="wpMeName"></p>
+          <p class="wp-me-role" id="wpMeRole"></p>
+          <div class="wp-me-call">
+            <p class="wp-me-k">Your call on Saturday</p>
+            <p class="wp-me-time" id="wpMeCall"></p>
+            <p class="wp-me-place" id="wpMePlace"></p>
+            <p class="wp-me-note" id="wpMeNote"></p>
+          </div>
+          <div class="wp-stay">
+            <p class="wp-me-k" data-editable-key="wp-stay-q">Which days will you be in town?</p>
+            <div class="wp-stay-days" role="group" aria-label="Days in town">
+              <button type="button" data-day="thu" aria-pressed="false"><b>Thursday</b><span>April 1</span></button>
+              <button type="button" data-day="fri" aria-pressed="false"><b>Friday</b><span>April 2</span></button>
+              <button type="button" data-day="sat" aria-pressed="false"><b>Saturday</b><span>April 3</span></button>
+              <button type="button" data-day="sun" aria-pressed="false"><b>Sunday</b><span>April 4</span></button>
+            </div>
+            <label for="wpStayNote" class="wp-stay-lbl" data-editable-key="wp-stay-note-lbl">Anything we should know, like a late arrival or an early flight home?</label>
+            <textarea id="wpStayNote" rows="2" maxlength="300"></textarea>
+            <div class="wp-stay-foot">
+              <button type="button" class="btn btn-rose" id="wpStaySave">Save my days</button>
+              <p class="wp-stay-status" id="wpStayStatus" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+        <div class="wp-stay-admin" id="wpStayAdmin">
+          <p class="wp-me-k">Who's in town (only you see this, in admin mode)</p>
+          <div id="wpStayAdminBody"><p class="wp-stay-empty">Tap Show answers to load what the party has saved.</p></div>
+          <button type="button" class="btn" id="wpStayLoad">Show answers</button>
+        </div>
+      </section>
+
       <section class="wp-block">
         <h2 data-editable-key="wp-h-dates">Where to be, and when</h2>
         <div class="sched" id="wpSchedList" data-sched="wp">
@@ -3782,6 +3823,79 @@ html.seal-on .seal-splash::after{
               <p class="place" data-editable-key="wp-5-place">Conservatory</p>
               <p class="note" data-editable-key="wp-5-note">Guests are seated by 5:15. Ceremony at 5:30.</p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wp-block" id="wp-roster-block">
+        <h2 data-editable-key="wp-h-roster">The wedding party</h2>
+        <p class="wp-roster-intro" data-editable-key="wp-roster-intro">Who's standing up with us, who they're bringing, and when each of you is due on Saturday.</p>
+        <div class="wp-roster">
+          <div>
+            <h3 data-editable-key="wp-roster-her">Her side</h3>
+            <ul class="wp-r-list" id="wpRosterHer">
+            <li class="wp-r" data-member="her-2" data-side="her">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-her-2-partner">Josh Cabral</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-her-2-call">Morning</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-her-2-place">The Bridal Suite, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-her-2-note">Your exact hair and makeup time comes the week before.</p>
+            </li>
+            <li class="wp-r" data-member="her-3" data-side="her">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-her-3-partner">Clayton McCoy Patrick</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-her-3-call">Morning</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-her-3-place">The Bridal Suite, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-her-3-note">Your exact hair and makeup time comes the week before.</p>
+            </li>
+            <li class="wp-r" data-member="her-4" data-side="her">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-her-4-partner">Tommy Kay</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-her-4-call">Morning</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-her-4-place">The Bridal Suite, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-her-4-note">Your exact hair and makeup time comes the week before.</p>
+            </li>
+            <li class="wp-r" data-member="her-5" data-side="her">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-her-5-partner">William Cook</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-her-5-call">Morning</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-her-5-place">The Bridal Suite, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-her-5-note">Your exact hair and makeup time comes the week before.</p>
+            </li>
+            </ul>
+          </div>
+          <div>
+            <h3 data-editable-key="wp-roster-his">His side</h3>
+            <ul class="wp-r-list" id="wpRosterHis">
+            <li class="wp-r" data-member="his-2" data-side="his">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-his-2-partner">Plus one to be confirmed</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-his-2-call">Around noon</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-his-2-place">Groom's Cottage, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-his-2-note">Come dressed and ready. Food and drinks will be there.</p>
+            </li>
+            <li class="wp-r" data-member="his-3" data-side="his">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-his-3-partner">Emma Hanson</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-his-3-call">Around noon</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-his-3-place">Groom's Cottage, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-his-3-note">Come dressed and ready. Food and drinks will be there.</p>
+            </li>
+            <li class="wp-r" data-member="his-4" data-side="his">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-his-4-partner">Kaylee Howell</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-his-4-call">Around noon</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-his-4-place">Groom's Cottage, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-his-4-note">Come dressed and ready. Food and drinks will be there.</p>
+            </li>
+            <li class="wp-r" data-member="his-5" data-side="his">
+              <p class="wp-r-name"></p>
+              <p class="wp-r-role"></p>
+              <p class="wp-r-partner"><span class="wp-r-lbl">With</span> <span data-editable-key="wpr-his-5-partner">Plus one to be confirmed</span></p>
+              <p class="wp-r-call"><span class="wp-r-lbl">Saturday</span> <span data-editable-key="wpr-his-5-call">Around noon</span><span class="wp-r-sep"> · </span><span data-editable-key="wpr-his-5-place">Groom's Cottage, Tate House</span></p>
+              <p class="wp-r-note" data-editable-key="wpr-his-5-note">Come dressed and ready. Food and drinks will be there.</p>
+            </li>
+            </ul>
           </div>
         </div>
       </section>
@@ -3897,6 +4011,24 @@ html.seal-on .seal-splash::after{
           </li>
         </ul>
         <p class="wp-todo-progress" id="wpTodoProgress" aria-live="polite"></p>
+      </section>
+
+      <section class="wp-block" id="wp-travel-block">
+        <h2 data-editable-key="wp-h-travel">Getting there, and where to stay</h2>
+        <p class="wp-travel-intro" data-editable-key="wp-travel-intro">The nearest airports are Atlanta (ATL) and Chattanooga (CHA). Tate House is about an hour north of Atlanta.</p>
+        <div class="wp-hotels" id="wpHotels"></div>
+        <dl class="wp-travel-list">
+          <dt data-editable-key="wp-travel-block-k">Hotel block</dt>
+          <dd data-editable-key="wp-travel-block">Book in the Sloop - Welton block so you're with everyone else and on the shuttle route.</dd>
+          <dt data-editable-key="wp-travel-shuttle-k">Shuttle</dt>
+          <dd data-editable-key="wp-travel-shuttle">Free shuttles leave from the shared parking lot between the Holiday Inn and TownePlace Suites: to Reformation Brewery on Friday evening, and to Tate House on Saturday. Departure times come closer to the date.</dd>
+          <dt data-editable-key="wp-travel-parking-k">Parking</dt>
+          <dd data-editable-key="wp-travel-parking">Parking details for Tate House and the brewery come closer to the date. The shuttle is the easiest way there and back.</dd>
+        </dl>
+        <div class="wp-actions">
+          <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=Tate+House%2C+61+Marble+Mansion+Lane%2C+Tate%2C+GA+30177" data-editable-key="wp-travel-dir-1">Directions to Tate House</a>
+          <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=Reformation+Brewery%2C+225+Reformation+Parkway%2C+Canton%2C+GA" data-editable-key="wp-travel-dir-2">Directions to the brewery</a>
+        </div>
       </section>
 
       <section class="wp-block">
@@ -4154,6 +4286,194 @@ html.seal-on .seal-splash::after{
   refresh();
 })();
 </script>
+
+<script>
+/* ------------------------------------------------------------
+   WEDDING PARTY PORTAL: roster, "your weekend" and travel.
+   - Roster names and roles mirror the public Wedding Party list, so
+     they're edited there. Partner and Saturday call fields are
+     edited in place in admin mode (keys wpr-<member>-partner/call/
+     place/note in siteContent).
+   - "Your weekend": a party member picks their name (remembered in
+     this browser as "wp-me"), sees their call, and marks which days
+     Thursday to Sunday they're in town. Answers are saved to the
+     Firestore collection "partyStay", one document per member id
+     (her-2, his-3 ...), and a copy is kept in this browser.
+     Guests can write only their own small document; only the signed-
+     in admin can read them (see the partyStay rule in the notes).
+   - Travel: hotel names, towns and booking links are copied from the
+     public Travel section, so there's one place to change them.
+   ------------------------------------------------------------ */
+(function(){
+  const portal = document.getElementById('wp-portal');
+  const pick = document.getElementById('wpMe');
+  if(!portal || !pick) return;
+  const FB = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  const DAYS = ['thu','fri','sat','sun'];
+  const DAY_NAMES = { thu:'Thu', fri:'Fri', sat:'Sat', sun:'Sun' };
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  };
+  const members = () => [...portal.querySelectorAll('.wp-r[data-member]')];
+  const txt = (root, sel) => clean((root.querySelector(sel) || {}).textContent);
+  const publicText = key => clean((document.querySelector(`#wedding-party [data-editable-key="${key}"]`) || {}).textContent);
+
+  // ---- Roster: names and roles come from the public list ----
+  function syncRoster(){
+    members().forEach(li => {
+      const id = li.dataset.member;
+      const name = publicText(id + '-name');
+      const role = publicText(id + '-role');
+      li.querySelector('.wp-r-name').textContent = name || 'Name to come';
+      li.querySelector('.wp-r-role').textContent = role;
+      li.hidden = !name;
+    });
+    fillPicker();
+    showMe();
+  }
+
+  // ---- Picker ----
+  function fillPicker(){
+    const chosen = pick.value || store.get('wp-me', '');
+    const groups = { her: [], his: [] };
+    members().forEach(li => {
+      if(li.hidden) return;
+      groups[li.dataset.side].push(`<option value="${esc(li.dataset.member)}">${esc(txt(li, '.wp-r-name'))}</option>`);
+    });
+    const herLbl = txt(portal, '[data-editable-key="wp-roster-her"]') || 'Her side';
+    const hisLbl = txt(portal, '[data-editable-key="wp-roster-his"]') || 'His side';
+    pick.innerHTML = '<option value="">Choose your name</option>' +
+      `<optgroup label="${esc(herLbl)}">${groups.her.join('')}</optgroup>` +
+      `<optgroup label="${esc(hisLbl)}">${groups.his.join('')}</optgroup>`;
+    if(chosen && pick.querySelector(`option[value="${CSS.escape(chosen)}"]`)) pick.value = chosen;
+  }
+
+  const card = document.getElementById('wpMeCard');
+  const dayBtns = [...portal.querySelectorAll('.wp-stay-days button')];
+  const noteEl = document.getElementById('wpStayNote');
+  const statusEl = document.getElementById('wpStayStatus');
+  const saveBtn = document.getElementById('wpStaySave');
+
+  function memberLi(id){ return portal.querySelector(`.wp-r[data-member="${CSS.escape(id)}"]`); }
+
+  function showMe(){
+    const id = pick.value;
+    const li = id && memberLi(id);
+    if(!li){ card.hidden = true; return; }
+    card.hidden = false;
+    document.getElementById('wpMeName').textContent = txt(li, '.wp-r-name');
+    const partner = txt(li, '[data-editable-key$="-partner"]');
+    const role = txt(li, '.wp-r-role');
+    document.getElementById('wpMeRole').textContent = [role, partner ? 'with ' + partner : ''].filter(Boolean).join(', ');
+    document.getElementById('wpMeCall').textContent = txt(li, '[data-editable-key$="-call"]');
+    document.getElementById('wpMePlace').textContent = txt(li, '[data-editable-key$="-place"]');
+    document.getElementById('wpMeNote').textContent = txt(li, '.wp-r-note');
+    const saved = store.get('wp-stay-' + id, null);
+    const days = saved && Array.isArray(saved.days) ? saved.days : [];
+    dayBtns.forEach(b => b.setAttribute('aria-pressed', String(days.includes(b.dataset.day))));
+    noteEl.value = saved && saved.note ? saved.note : '';
+    statusEl.textContent = saved && saved.savedAt ? 'Saved. You can change it anytime.' : '';
+  }
+
+  pick.addEventListener('change', () => {
+    store.set('wp-me', pick.value);
+    // Show this person's side of the to-do list
+    const li = pick.value && memberLi(pick.value);
+    if(li){ store.set('wp-todo-side', li.dataset.side); if(window.wpTodoRefresh) window.wpTodoRefresh(); }
+    showMe();
+  });
+
+  dayBtns.forEach(b => b.addEventListener('click', () => {
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    statusEl.textContent = '';
+  }));
+  noteEl.addEventListener('input', () => { statusEl.textContent = ''; });
+
+  // Gives up after 15 seconds, so a dropped connection shows a message instead of "Saving…" forever
+  const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), ms))]);
+
+  async function firestore(appName){
+    if(window._fbReady) await window._fbReady;
+    const appMod = await import(FB + 'firebase-app.js');
+    const fm = await import(FB + 'firebase-firestore.js');
+    return { fm, db: fm.getFirestore(appName ? appMod.getApp(appName) : appMod.getApp()) };
+  }
+
+  saveBtn.addEventListener('click', async () => {
+    const id = pick.value;
+    const li = id && memberLi(id);
+    if(!li) return;
+    const days = dayBtns.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.day);
+    const note = noteEl.value.trim().slice(0, 300);
+    const name = txt(li, '.wp-r-name').slice(0, 80);
+    store.set('wp-stay-' + id, { days, note });
+    saveBtn.disabled = true;
+    statusEl.textContent = 'Saving…';
+    try {
+      const { fm, db } = await within(firestore(), 15000);
+      await within(fm.setDoc(fm.doc(db, 'partyStay', id), { name, days, note, updatedAt: fm.serverTimestamp() }), 15000);
+      store.set('wp-stay-' + id, { days, note, savedAt: Date.now() });
+      statusEl.textContent = days.length ? 'Saved. Thank you!' : 'Saved. Let us know once you know your days.';
+    } catch(e){
+      console.warn('partyStay save failed:', e && e.message);
+      statusEl.textContent = 'That didn\u2019t save. Please try again, or text Grayson or Ryan your days.';
+    }
+    saveBtn.disabled = false;
+  });
+
+  // ---- Admin: everyone's answers ----
+  const adminBody = document.getElementById('wpStayAdminBody');
+  document.getElementById('wpStayLoad').addEventListener('click', async () => {
+    adminBody.innerHTML = '<p class="wp-stay-empty">Loading…</p>';
+    let rows;
+    try {
+      const { fm, db } = await within(firestore('admin-app-v3'), 15000);
+      const snap = await within(fm.getDocs(fm.collection(db, 'partyStay')), 15000);
+      rows = new Map(snap.docs.map(d => [d.id, d.data()]));
+    } catch(e){
+      adminBody.innerHTML = '<p class="wp-stay-empty">Firebase didn\u2019t allow reading the answers. Make sure the partyStay rule is published and you\u2019re signed in to admin, then try again.</p>';
+      return;
+    }
+    const count = { thu:0, fri:0, sat:0, sun:0 };
+    const body = members().filter(li => !li.hidden).map(li => {
+      const r = rows.get(li.dataset.member);
+      const days = r && Array.isArray(r.days) ? r.days : null;
+      if(days) days.forEach(d => { if(d in count) count[d]++; });
+      return `<tr><th scope="row">${esc(txt(li, '.wp-r-name'))}</th>` +
+        DAYS.map(d => `<td>${days ? (days.includes(d) ? '✓' : '–') : ''}</td>`).join('') +
+        `<td class="wp-st-note">${days ? esc(r.note || '') : '<i>No answer yet</i>'}</td></tr>`;
+    }).join('');
+    adminBody.innerHTML = `<div class="wp-st-wrap"><table class="wp-st"><thead><tr><th></th>${
+      DAYS.map(d => `<th>${DAY_NAMES[d]}</th>`).join('')}<th>Note</th></tr></thead><tbody>${body}</tbody>` +
+      `<tfoot><tr><th scope="row">In town</th>${DAYS.map(d => `<td>${count[d]}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
+  });
+
+  // ---- Travel: copy the public hotel cards ----
+  function syncHotels(){
+    const wrap = document.getElementById('wpHotels');
+    if(!wrap) return;
+    wrap.innerHTML = [...document.querySelectorAll('#travel .hotel')].map(h => {
+      const name = txt(h, 'h3'); if(!name) return '';
+      const btn = h.querySelector('a.btn');
+      const href = btn && btn.getAttribute('href');
+      const link = href && href !== '#' && /^https?:/i.test(href)
+        ? `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener">Book a room</a>` : '';
+      return `<div class="wp-hotel"><p class="wp-hotel-name">${esc(name)}</p><p class="wp-hotel-loc">${esc(txt(h, '.loc'))}</p>${link}</div>`;
+    }).join('');
+  }
+
+  function syncAll(){ syncRoster(); syncHotels(); }
+  document.addEventListener('sitecontent:loaded', syncAll);
+  // Booking links arrive a moment after the text, so refresh when the portal opens too
+  new MutationObserver(() => { if(portal.classList.contains('open')) syncAll(); })
+    .observe(portal, { attributes: true, attributeFilter: ['class'] });
+  syncAll();
+})();
+</script>
+
 
 
 <!-- ============================================================
@@ -9672,5 +9992,179 @@ body.admin-mode .sched-body .place.place-split{display:block}
   render();
 })();
 </script>
+
+<style id="wp-theme">
+/* ================================================================
+   WEDDING PARTY PORTAL THEME
+   Same look as the downloadable weekend picture: garden green with a
+   soft glow, a double gilt frame, ivory Fraunces type, marble-pink
+   italics and gilt rules with a diamond. Everything is scoped to
+   #wp-portal and sits last, so the public site is untouched.
+   ================================================================ */
+#wp-portal{
+  --ink:#F7F2EA; --ink-soft:rgba(247,242,234,.8); --line:rgba(247,242,234,.2);
+  --sage:#E4C7BE; --sage-deep:#E4C7BE; --rose-ink:#E4C7BE; --garden:#F7F2EA; --garden-deep:#F7F2EA;
+  --wp-green:#56624A; --wp-deep:#3C4634; --wp-gilt:#D4AF37;
+  color:var(--ink);
+  background:#56624A radial-gradient(ellipse 120% 80% at 50% 12%, #66755A 0%, #56624A 55%, #47523D 100%) fixed;
+}
+/* The double gilt frame */
+#wp-portal.open::before,#wp-portal.open::after{content:"";position:fixed;pointer-events:none;z-index:4}
+#wp-portal.open::before{inset:12px;border:1.5px solid rgba(212,175,55,.6)}
+#wp-portal.open::after{inset:19px;border:1px solid rgba(212,175,55,.3)}
+@media(max-width:560px){ #wp-portal.open::before{inset:7px} #wp-portal.open::after{inset:12px} }
+
+/* Gate */
+#wp-portal .wp-gate{background:none}
+#wp-portal .wp-card{
+  background:rgba(247,242,234,.05);border:1px solid rgba(212,175,55,.55);
+  box-shadow:0 0 0 6px rgba(86,98,74,0),0 0 0 7px rgba(212,175,55,.28),0 30px 60px -30px rgba(20,24,16,.6);
+}
+#wp-portal .wp-card h2{color:var(--ink)}
+#wp-portal .wp-card .eyebrow{color:var(--rose)}
+#wp-portal .wp-field input{background:rgba(247,242,234,.08);border-color:rgba(247,242,234,.35);color:var(--ink)}
+#wp-portal .wp-field input::placeholder{color:rgba(247,242,234,.6)}
+#wp-portal .wp-field input:focus{outline-color:var(--wp-gilt)}
+
+/* Top bar */
+#wp-portal .wp-bar{background:rgba(60,70,52,.9);border-bottom:1px solid rgba(212,175,55,.35);z-index:5}
+#wp-portal .wp-mark{color:var(--ink)}
+#wp-portal .wp-bar .wp-tag{color:var(--rose)}
+#wp-portal .wp-close{color:var(--ink-soft)}
+#wp-portal .wp-close:hover{color:var(--ink)}
+
+/* Head */
+#wp-portal .wp-head .sec-num{color:var(--rose)}
+#wp-portal .wp-head h1{color:var(--ink)}
+#wp-portal .wp-lede{color:var(--ink-soft)}
+
+/* Section titles: centred italics under a gilt rule with a diamond */
+#wp-portal .wp-block{margin-top:84px}
+#wp-portal .wp-block > h2{
+  text-align:center;color:var(--ink);border:0;padding:0;margin-bottom:30px;
+  font-family:var(--display);font-style:italic;font-size:clamp(1.6rem,4.4vw,2.1rem);letter-spacing:0;text-transform:none;
+}
+#wp-portal .wp-block > h2::before{
+  content:"";display:block;width:min(260px,70%);height:16px;margin:0 auto 24px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect x='3' y='3' width='10' height='10' fill='%23D4AF37' transform='rotate(45 8 8)'/%3E%3C/svg%3E") center/16px 16px no-repeat,
+    linear-gradient(90deg,rgba(212,175,55,0),#D4AF37 20%,#D4AF37 80%,rgba(212,175,55,0)) center/100% 1.5px no-repeat;
+}
+#wp-portal .wp-me-intro,#wp-portal .wp-roster-intro,#wp-portal .wp-travel-intro,#wp-portal .wp-todo-intro{
+  text-align:center;max-width:52ch;margin:-10px auto 26px;color:var(--ink-soft)
+}
+
+/* Schedule */
+#wp-portal .sched-day{color:var(--rose)}
+#wp-portal .sched-time,#wp-portal .sched-time small{color:var(--ink)}
+#wp-portal .sched-body h3{color:var(--ink)}
+#wp-portal .sched-body .place{color:var(--rose)}
+#wp-portal .sched-body .note{color:var(--ink-soft)}
+#wp-portal .sched-row{border-color:var(--line)}
+
+/* Attire, costs, contacts */
+#wp-portal .wp-two h3{color:var(--ink)}
+#wp-portal .wp-two .sub,#wp-portal .wp-kv .k{color:var(--rose)}
+#wp-portal .wp-two p{color:var(--ink-soft)}
+#wp-portal .wp-kv .v{color:var(--ink)}
+#wp-portal .wp-note{border-left-color:var(--wp-gilt);color:var(--ink-soft)}
+#wp-portal .wp-sign{color:var(--rose)}
+#wp-portal a:not(.btn){color:var(--ink)}
+
+/* Buttons: ivory outline, and ivory filled for the main action */
+#wp-portal .btn{border-color:rgba(247,242,234,.75);color:var(--ink);background:transparent}
+#wp-portal .btn:hover{background:var(--ink);border-color:var(--ink);color:var(--wp-deep)}
+#wp-portal .btn-rose{background:var(--ink);border-color:var(--ink);color:var(--wp-deep)}
+#wp-portal .btn-rose:hover{background:var(--rose);border-color:var(--rose);color:var(--wp-deep)}
+#wp-portal .btn:disabled{opacity:.6;cursor:default}
+
+/* To-do */
+#wp-portal .wp-todo-filter button{border-color:var(--line);color:var(--ink-soft)}
+#wp-portal .wp-todo-filter button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--wp-deep)}
+#wp-portal .wp-todo-box{background:transparent;border-color:var(--rose)}
+#wp-portal .wp-todo-box::after{border-color:var(--wp-deep)}
+#wp-portal .wp-todo-cb:checked + .wp-todo-box{background:var(--rose)}
+#wp-portal .wp-todo-meta{color:var(--rose)}
+#wp-portal .wp-todo-who{color:var(--ink-soft)}
+
+/* Admin controls stay readable on green */
+#wp-portal .sched-tools button,#wp-portal .todo-tools button{background:rgba(247,242,234,.1);border-color:var(--line);color:var(--ink)}
+#wp-portal .sched-tools button:hover,#wp-portal .todo-tools button:hover{background:var(--ink);color:var(--wp-deep)}
+#wp-portal .sched-add,#wp-portal .sched-addday,#wp-portal .todo-add{color:var(--rose);border-color:rgba(228,199,190,.55)}
+body.admin-mode #wp-portal [data-editable]{outline-color:rgba(247,242,234,.45)}
+body.admin-mode #wp-portal [data-editable]:hover,body.admin-mode #wp-portal [data-editable]:focus{background:rgba(247,242,234,.08)}
+
+/* Your weekend */
+#wp-portal .wp-me-pick{display:flex;justify-content:center}
+#wp-portal .wp-me-pick select{
+  width:min(100%,360px);padding:14px 44px 14px 18px;border:1px solid rgba(212,175,55,.55);border-radius:2px;
+  background:rgba(247,242,234,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F7F2EA' stroke-width='1.5'/%3E%3C/svg%3E") right 16px center/12px 8px no-repeat;
+  color:var(--ink);font-family:var(--serif);font-style:italic;font-size:1.1rem;-webkit-appearance:none;appearance:none;
+}
+#wp-portal .wp-me-pick select option,#wp-portal .wp-me-pick select optgroup{color:#2A3026;background:#F7F2EA;font-style:normal}
+#wp-portal .wp-me-card{margin:30px auto 0;max-width:600px;padding:34px 30px;text-align:center;
+  border:1px solid rgba(212,175,55,.5);background:rgba(247,242,234,.05)}
+#wp-portal .wp-me-card[hidden]{display:none}
+#wp-portal .wp-me-name{font-family:var(--display);font-style:italic;font-size:1.9rem;line-height:1.15}
+#wp-portal .wp-me-role{font-family:var(--serif);font-style:italic;color:var(--rose);margin-top:4px}
+#wp-portal .wp-me-call{margin:26px 0 30px;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#wp-portal .wp-me-k{font-family:var(--serif);font-style:italic;color:var(--rose);font-size:1rem;margin-bottom:8px}
+#wp-portal .wp-me-time{font-family:var(--display);font-style:italic;font-size:1.6rem}
+#wp-portal .wp-me-place{font-family:var(--serif);font-style:italic;color:var(--rose);margin-top:2px}
+#wp-portal .wp-me-note{color:var(--ink-soft);font-size:.95rem;margin-top:8px}
+#wp-portal .wp-stay-days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 22px}
+#wp-portal .wp-stay-days button{
+  display:flex;flex-direction:column;gap:2px;align-items:center;padding:12px 6px;cursor:pointer;
+  border:1px solid var(--line);border-radius:2px;background:transparent;color:var(--ink);font-family:var(--sans);
+}
+#wp-portal .wp-stay-days b{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.05rem}
+#wp-portal .wp-stay-days span{font-size:.8rem;color:var(--ink-soft)}
+#wp-portal .wp-stay-days button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--wp-deep)}
+#wp-portal .wp-stay-days button[aria-pressed="true"] span{color:var(--wp-green)}
+#wp-portal .wp-stay-lbl{display:block;font-size:.9rem;color:var(--ink-soft);margin-bottom:8px}
+#wp-portal #wpStayNote{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:2px;
+  background:rgba(247,242,234,.08);color:var(--ink);font-family:var(--sans);font-size:1rem;resize:vertical}
+#wp-portal .wp-stay-foot{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:18px}
+#wp-portal .wp-stay-status{min-height:1.3em;font-size:.9rem;color:var(--rose)}
+#wp-portal .wp-stay-admin{display:none;margin:30px auto 0;max-width:680px;padding:24px;border:1px dashed rgba(228,199,190,.55);text-align:center}
+body.admin-mode #wp-portal .wp-stay-admin{display:block}
+#wp-portal .wp-stay-empty{color:var(--ink-soft);font-size:.92rem;margin-bottom:14px}
+#wp-portal .wp-st-wrap{overflow-x:auto;margin-bottom:16px}
+#wp-portal .wp-st{width:100%;border-collapse:collapse;font-size:.92rem;text-align:center}
+#wp-portal .wp-st th,#wp-portal .wp-st td{padding:8px 6px;border-bottom:1px solid var(--line)}
+#wp-portal .wp-st th[scope="row"]{text-align:left;font-family:var(--serif);font-weight:400}
+#wp-portal .wp-st .wp-st-note{text-align:left;color:var(--ink-soft)}
+#wp-portal .wp-st tfoot td,#wp-portal .wp-st tfoot th{color:var(--rose);border-bottom:0}
+
+/* Roster */
+#wp-portal .wp-roster{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+#wp-portal .wp-roster h3{font-family:var(--display);font-style:italic;font-size:1.4rem;color:var(--rose);margin-bottom:6px}
+#wp-portal .wp-r-list{list-style:none;margin:0;padding:0}
+#wp-portal .wp-r{padding:16px 0;border-bottom:1px solid var(--line)}
+#wp-portal .wp-r[hidden]{display:none}
+#wp-portal .wp-r-name{font-family:var(--serif);font-size:1.2rem}
+#wp-portal .wp-r-role{font-family:var(--serif);font-style:italic;color:var(--rose);font-size:.95rem}
+#wp-portal .wp-r-partner,#wp-portal .wp-r-call{font-size:.92rem;color:var(--ink-soft);margin-top:6px}
+#wp-portal .wp-r-lbl{font-family:var(--serif);font-style:italic;color:var(--rose)}
+#wp-portal .wp-r-note{font-size:.85rem;color:var(--ink-soft);margin-top:4px}
+@media(max-width:640px){ #wp-portal .wp-roster{grid-template-columns:1fr;gap:34px} }
+
+/* Travel */
+#wp-portal .wp-hotels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:28px}
+#wp-portal .wp-hotel{padding:22px;border:1px solid rgba(212,175,55,.45);background:rgba(247,242,234,.04);text-align:center}
+#wp-portal .wp-hotel-name{font-family:var(--display);font-style:italic;font-size:1.3rem}
+#wp-portal .wp-hotel-loc{font-family:var(--serif);font-style:italic;color:var(--rose);margin:2px 0 14px}
+#wp-portal .wp-hotel .btn{padding:11px 24px;font-size:.9rem}
+#wp-portal .wp-travel-list{display:grid;grid-template-columns:130px 1fr;gap:0 24px;margin:0}
+#wp-portal .wp-travel-list dt{font-family:var(--serif);font-style:italic;color:var(--rose);padding:14px 0;border-bottom:1px solid var(--line)}
+#wp-portal .wp-travel-list dd{margin:0;padding:14px 0;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+#wp-portal #wp-travel-block .wp-actions{justify-content:center}
+@media(max-width:560px){
+  #wp-portal .wp-travel-list{grid-template-columns:1fr}
+  #wp-portal .wp-travel-list dt{border-bottom:0;padding-bottom:0}
+  #wp-portal .wp-stay-days{grid-template-columns:repeat(2,1fr)}
+  #wp-portal .wp-me-card{padding:28px 18px}
+}
+</style>
 </body>
 </html>
